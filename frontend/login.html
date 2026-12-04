@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ログイン - Palworld Server Manager</title>
+<script src="ui/auth.js"></script>
+<link rel="stylesheet" href="ui/auth.css">
+</head>
+<body>
+<main class="page narrow">
+  <div class="brand"><span class="mark">P</span>Palworld Server Manager</div>
+  <form class="card" id="login-form">
+    <h1>ログイン</h1>
+    <p class="lead">初期設定で決めた管理画面のパスワードを入力してください。</p>
+    <div class="msg error hidden" id="login-msg" role="alert"></div>
+    <div class="field">
+      <label for="password">パスワード</label>
+      <input type="password" id="password" autocomplete="current-password" required autofocus>
+    </div>
+    <button class="btn btn-primary btn-full" id="login-btn" type="submit">ログイン</button>
+  </form>
+  <p class="lead">パスワードを忘れたときは、サーバーで <code>sudo palworld-manager reset-password</code> を実行して設定し直せます。</p>
+</main>
+<script>
+'use strict';
+// ログイン後に戻る先は、このアプリのページだけに限る
+const NEXT_PAGES = ['', 'index.html', 'settings.html'];
+function nextPage() {
+  const n = new URLSearchParams(location.search).get('next') || '';
+  return NEXT_PAGES.includes(n) && n ? n : './';
+}
+
+(async () => {
+  try {
+    const s = await pmApi('GET', '/api/auth/state');
+    if (!s.setup_completed) return location.replace('setup.html');
+    if (s.authenticated) return location.replace(nextPage());
+  } catch (e) {
+    pmMsg('login-msg', e.message);
+  }
+})();
+
+document.getElementById('login-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const btn = document.getElementById('login-btn');
+  const input = document.getElementById('password');
+  btn.disabled = true;
+  pmMsg('login-msg', '');
+  try {
+    await pmApi('POST', '/api/auth/login', { password: input.value });
+    location.replace(nextPage());
+  } catch (e) {
+    pmMsg('login-msg', e.message);
+    input.select();
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

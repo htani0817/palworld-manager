@@ -1,0 +1,84 @@
+# テストと、RHEL 9 向け配布物（musl の静的バイナリ＋画面＋導入スクリプト）の作成。
+# v から始まるタグを push すると GitHub Releases に tar.gz を載せる。
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: manager
+      - name: Rust のテスト
+        working-directory: manager
+        run: cargo test --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 画面のテスト
+        run: node --test frontend/tests/
+      - name: 導入スクリプトの構文
+        run: bash -n deploy/install.sh
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: manager
+      - name: musl ツールを入れる
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: ビルド
+        working-directory: manager
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: 配布物をまとめる
+        run: |
+          set -eu
+          name="palworld-manager-${GITHUB_REF_NAME//\//-}-x86_64-linux"
+          mkdir -p "dist/$name"
+          cp manager/target/x86_64-unknown-linux-musl/release/palworld-manager "dist/$name/"
+          cp -a deploy README.md LICENSE "dist/$name/"
+          mkdir -p "dist/$name/frontend"
+          tar -C frontend --exclude=tests --exclude=assets -cf - . | tar -C "dist/$name/frontend" -xf -
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          echo "ARCHIVE=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Releases に載せる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

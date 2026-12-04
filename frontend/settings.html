@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>設定 - Palworld Server Manager</title>
+<script src="ui/auth.js"></script>
+<link rel="stylesheet" href="ui/auth.css">
+</head>
+<body>
+<main class="page">
+  <div class="brand">
+    <span class="mark">P</span>Palworld Server Manager
+    <span class="spacer"></span>
+    <a href="./">← 管理画面に戻る</a>
+  </div>
+  <div class="msg error hidden" id="page-msg" role="alert"></div>
+
+  <!-- 本体の導入状態 -->
+  <section class="card">
+    <h2>Palworld 本体</h2>
+    <p class="lead">SteamCMD で本体を入れ直し、終わったらサーバーを起動（動いていれば再起動）します。導入に失敗したときのやり直しに使ってください。プレイ中の更新は、予告と保存をしてくれる「サーバー操作」の安全なアップデートを使ってください。</p>
+    <dl class="kv">
+      <dt>置き場所</dt><dd id="s-server-dir">-</dd>
+      <dt>サービス</dt><dd id="s-service">-</dd>
+      <dt>manager</dt><dd id="s-version">-</dd>
+    </dl>
+    <div class="status"><span class="dot" id="install-dot"></span><span id="install-label">状態を確認中</span></div>
+    <details id="install-log-wrap">
+      <summary>導入のログ</summary>
+      <div class="log" id="install-log"></div>
+    </details>
+    <div class="msg error hidden" id="install-msg" role="alert"></div>
+    <button class="btn" id="install-btn" type="button">本体を導入・更新する</button>
+  </section>
+
+  <!-- 基本設定 -->
+  <form class="card" id="basic-form">
+    <h2>基本設定</h2>
+    <div class="msg hidden" id="basic-msg" role="status"></div>
+    <div class="row">
+      <div class="field">
+        <label for="env">環境</label>
+        <select id="env">
+          <option value="staging">検証環境</option>
+          <option value="production">本番環境</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="timezone">タイムゾーン</label>
+        <input type="text" id="timezone" list="tz-list" spellcheck="false">
+        <datalist id="tz-list"></datalist>
+      </div>
+    </div>
+    <div class="field">
+      <label for="server_args">起動オプション</label>
+      <input type="text" class="mono" id="server_args" spellcheck="false">
+      <div class="hint">変えたときは、サーバーを再起動すると反映されます</div>
+    </div>
+    <button class="btn btn-primary" type="submit">保存</button>
+  </form>
+
+  <!-- Discord -->
+  <form class="card" id="discord-form">
+    <h2>Discord 通知</h2>
+    <p class="lead">保存済みの URL は表示しません。変えるときだけ入力してください。</p>
+    <div class="msg hidden" id="discord-msg" role="status"></div>
+    <div class="field">
+      <label for="discord_webhook_url">通知の Webhook URL <span id="wh-state" class="hint"></span></label>
+      <input type="url" class="mono" id="discord_webhook_url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false">
+      <label class="check"><input type="checkbox" id="wh-clear">解除する</label>
+    </div>
+    <div class="field">
+      <label for="discord_lifecycle_webhook_url">起動・停止通知の Webhook URL <span id="lc-state" class="hint"></span></label>
+      <input type="url" class="mono" id="discord_lifecycle_webhook_url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false">
+      <label class="check"><input type="checkbox" id="lc-clear">解除する</label>
+    </div>
+    <button class="btn btn-primary" type="submit">保存</button>
+  </form>
+
+  <!-- ポートと AdminPassword -->
+  <form class="card" id="game-form" autocomplete="off">
+    <h2>ポートと AdminPassword</h2>
+    <p class="lead">サーバーを停止してから変えてください。PalWorldSettings.ini も合わせて書き換えます。</p>
+    <div class="msg hidden" id="game-msg" role="status"></div>
+    <div class="row">
+      <div class="field">
+        <label for="game_port">ゲームのポート（UDP）</label>
+        <input type="number" id="game_port" min="1024" max="65535">
+      </div>
+      <div class="field">
+        <label for="rest_port">REST API のポート</label>
+        <input type="number" id="rest_port" min="1024" max="65535">
+      </div>
+    </div>
+    <div class="field">
+      <label for="admin_password">新しい AdminPassword</label>
+      <input type="password" id="admin_password" autocomplete="new-password" maxlength="64" placeholder="変えないときは空のまま">
+    </div>
+    <button class="btn btn-primary" type="submit">保存</button>
+  </form>
+
+  <!-- 管理画面のパスワード -->
+  <form class="card" id="password-form">
+    <h2>管理画面のパスワード</h2>
+    <p class="lead">変えると、ほかの端末のログインは切れます。</p>
+    <div class="msg hidden" id="password-msg" role="status"></div>
+    <div class="field">
+      <label for="current_password">いまのパスワード</label>
+      <input type="password" id="current_password" autocomplete="current-password" required>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="new_password">新しいパスワード</label>
+        <input type="password" id="new_password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="new_password2">もう一度</label>
+        <input type="password" id="new_password2" autocomplete="new-password" minlength="8" required>
+      </div>
+    </div>
+    <button class="btn btn-primary" type="submit">変更</button>
+  </form>
+
+  <section class="card">
+    <h2>ログアウト</h2>
+    <p class="lead">この端末のログインを終わらせます。</p>
+    <button class="btn btn-err" id="logout-btn" type="button">ログアウト</button>
+  </section>
+</main>
+<script>
+'use strict';
+let settings = null;
+let pollTimer = null;
+
+function fail(e, msgId) {
+  if (e.status === 401) return pmToLogin();
+  pmMsg(msgId, e.message, 'error');
+}
+
+function fill(s) {
+  settings = s;
+  document.getElementById('s-server-dir').textContent = s.server_dir;
+  document.getElementById('s-service').textContent = s.service_name + '.service';
+  document.getElementById('s-version').textContent = 'v' + s.version;
+  document.getElementById('env').value = s.env;
+  document.getElementById('timezone').value = s.timezone;
+  document.getElementById('server_args').value = s.server_args;
+  document.getElementById('game_port').value = s.game_port;
+  document.getElementById('rest_port').value = s.rest_port;
+  document.getElementById('wh-state').textContent = s.discord_webhook_set ? '（設定済み）' : '（未設定）';
+  document.getElementById('lc-state').textContent = s.discord_lifecycle_webhook_set ? '（設定済み）' : '（未設定）';
+  for (const id of ['discord_webhook_url', 'discord_lifecycle_webhook_url', 'admin_password']) {
+    document.getElementById(id).value = '';
+  }
+  document.getElementById('wh-clear').checked = false;
+  document.getElementById('lc-clear').checked = false;
+}
+
+async function load() {
+  try {
+    fill(await pmApi('GET', '/api/settings'));
+    await pollInstall();
+  } catch (e) {
+    fail(e, 'page-msg');
+  }
+}
+
+async function save(msgId, body, okText) {
+  pmMsg(msgId, '');
+  try {
+    const r = await pmApi('PUT', '/api/settings', body);
+    fill(r);
+    let text = okText;
+    if (r.restart_required) text += '。サーバーを再起動すると反映されます';
+    if (r.notice) text += '。' + r.notice;
+    pmMsg(msgId, text, 'ok');
+    return true;
+  } catch (e) {
+    fail(e, msgId);
+    return false;
+  }
+}
+
+/* ── 本体の導入 ── */
+async function pollInstall() {
+  try {
+    const s = await pmApi('GET', '/api/setup/status');
+    const snap = s.install.state === 'idle'
+      ? { state: s.install_state === 'none' ? 'idle' : s.install_state === 'running' ? 'failed' : s.install_state,
+          step: '', log: [], error: s.install_state === 'running' ? '導入の途中で manager が再起動しました' : null }
+      : s.install;
+    if (snap.state === 'idle') snap.state = 'none';
+    pmRenderInstall(snap, { dot: 'install-dot', label: 'install-label', log: 'install-log' });
+    if (snap.state === 'none') document.getElementById('install-label').textContent = 'まだ導入していません';
+    const running = snap.state === 'running';
+    document.getElementById('install-btn').disabled = running;
+    if (running) {
+      document.getElementById('install-log-wrap').open = true;
+      if (!pollTimer) pollTimer = setInterval(pollInstall, 2000);
+    } else if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  } catch (e) {
+    fail(e, 'install-msg');
+  }
+}
+
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!confirm('Palworld 本体を導入・更新し、終わったらサーバーを再起動します。接続中のプレイヤーには予告されません。続けますか？')) return;
+  pmMsg('install-msg', '');
+  try {
+    await pmApi('POST', '/api/setup/install');
+    await pollInstall();
+  } catch (e) {
+    fail(e, 'install-msg');
+  }
+});
+
+/* ── 各フォーム ── */
+document.getElementById('basic-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  save('basic-msg', {
+    env: pmVal('env'),
+    timezone: pmVal('timezone').trim(),
+    server_args: pmVal('server_args').trim(),
+  }, '保存しました');
+});
+
+document.getElementById('discord-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const body = {};
+  const wh = pmVal('discord_webhook_url').trim();
+  const lc = pmVal('discord_lifecycle_webhook_url').trim();
+  if (document.getElementById('wh-clear').checked) body.discord_webhook_url = '';
+  else if (wh) body.discord_webhook_url = wh;
+  if (document.getElementById('lc-clear').checked) body.discord_lifecycle_webhook_url = '';
+  else if (lc) body.discord_lifecycle_webhook_url = lc;
+  if (!Object.keys(body).length) return pmMsg('discord-msg', '変える項目がありません', 'info');
+  save('discord-msg', body, '保存しました');
+});
+
+document.getElementById('game-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const body = {
+    game_port: parseInt(pmVal('game_port'), 10),
+    rest_port: parseInt(pmVal('rest_port'), 10),
+  };
+  const pw = pmVal('admin_password');
+  if (pw) body.admin_password = pw;
+  if (!body.game_port || !body.rest_port) return pmMsg('game-msg', 'ポートを数字で入力してください');
+  save('game-msg', body, '保存しました');
+});
+
+document.getElementById('password-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (pmVal('new_password') !== pmVal('new_password2')) {
+    return pmMsg('password-msg', '新しいパスワードが一致しません');
+  }
+  const ok = await save('password-msg', {
+    current_password: pmVal('current_password'),
+    new_password: pmVal('new_password'),
+  }, 'パスワードを変えました');
+  if (ok) ev.target.reset();
+});
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  try { await pmApi('POST', '/api/auth/logout'); } catch (e) { /* 失敗してもログイン画面へ */ }
+  location.replace('login.html');
+});
+
+try {
+  const list = document.getElementById('tz-list');
+  for (const tz of Intl.supportedValuesOf('timeZone')) list.append(new Option(tz));
+} catch (e) { /* 古いブラウザでは候補を出さない */ }
+load();
+</script>
+</body>
+</html>

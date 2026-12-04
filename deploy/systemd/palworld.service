@@ -1,0 +1,33 @@
+[Unit]
+Description=Palworld Dedicated Server
+After=network-online.target
+Wants=network-online.target
+# 管理画面の初期設定で本体を導入するまでは起動しない
+ConditionPathExists=/opt/palworld/server/PalServer.sh
+
+[Service]
+Type=simple
+User=palworld
+Group=palworld
+WorkingDirectory=/opt/palworld/server
+# 起動引数は管理画面の設定から書き出される（PALSERVER_ARGS）
+EnvironmentFile=-/var/lib/palworld-manager/palserver.env
+ExecStart=/opt/palworld/server/PalServer.sh $PALSERVER_ARGS
+Restart=on-failure
+RestartSec=10
+# 停止はまず SIGINT（保存して終了）を送る
+KillSignal=SIGINT
+TimeoutStopSec=60
+LimitNOFILE=100000
+
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=palworld
+
+[Install]
+WantedBy=multi-user.target

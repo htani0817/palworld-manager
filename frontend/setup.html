@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>初期設定 - Palworld Server Manager</title>
+<script src="ui/auth.js"></script>
+<link rel="stylesheet" href="ui/auth.css">
+</head>
+<body>
+<main class="page">
+  <div class="brand"><span class="mark">P</span>Palworld Server Manager</div>
+
+  <!-- 初期設定の入力 -->
+  <form class="card hidden" id="setup-form" autocomplete="off">
+    <h1>初期設定</h1>
+    <p class="lead">ここで決めた内容で Palworld 専用サーバーを導入し、起動します。あとから「設定」画面で変えられます。</p>
+    <div class="msg error hidden" id="setup-msg" role="alert"></div>
+
+    <div class="field">
+      <label for="setup_token">初期設定トークン</label>
+      <input type="text" class="mono" id="setup_token" required spellcheck="false">
+      <div class="hint">サーバーで <code>sudo cat /var/lib/palworld-manager/setup-token</code> を実行すると表示されます。</div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="manager_password">管理画面のパスワード</label>
+        <input type="password" id="manager_password" autocomplete="new-password" minlength="8" required>
+        <div class="hint">8文字以上</div>
+      </div>
+      <div class="field">
+        <label for="manager_password2">もう一度</label>
+        <input type="password" id="manager_password2" autocomplete="new-password" minlength="8" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="server_name">サーバー名</label>
+      <input type="text" id="server_name" maxlength="64" value="Palworld Server">
+    </div>
+
+    <div class="field">
+      <label for="admin_password">AdminPassword（ゲーム内の管理者パスワード）</label>
+      <input type="password" id="admin_password" autocomplete="new-password" minlength="8" maxlength="64" required>
+      <div class="hint">8文字以上。manager はこのパスワードでゲームの REST API を使います。</div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="timezone">タイムゾーン</label>
+        <input type="text" id="timezone" list="tz-list" value="Asia/Tokyo" spellcheck="false">
+        <datalist id="tz-list"></datalist>
+        <div class="hint">スケジュールの時刻に使います</div>
+      </div>
+      <div class="field">
+        <label for="env">環境</label>
+        <select id="env">
+          <option value="staging">検証環境</option>
+          <option value="production">本番環境</option>
+        </select>
+        <div class="hint">画面上部の帯の色が変わります</div>
+      </div>
+    </div>
+
+    <details>
+      <summary>ポート・Discord 通知・起動オプション（省略できます）</summary>
+      <div class="row">
+        <div class="field">
+          <label for="game_port">ゲームのポート（UDP）</label>
+          <input type="number" id="game_port" min="1024" max="65535" value="8211">
+          <div class="hint">変えたときはファイアウォールも合わせて開けてください</div>
+        </div>
+        <div class="field">
+          <label for="rest_port">REST API のポート</label>
+          <input type="number" id="rest_port" min="1024" max="65535" value="8212">
+          <div class="hint">サーバーの中だけで使います。外に開けないでください</div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="discord_webhook_url">Discord 通知の Webhook URL</label>
+        <input type="url" class="mono" id="discord_webhook_url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="discord_lifecycle_webhook_url">起動・停止通知の Webhook URL</label>
+        <input type="url" class="mono" id="discord_lifecycle_webhook_url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false">
+        <div class="hint">空のときは、起動・停止の通知を送りません</div>
+      </div>
+      <div class="field">
+        <label for="server_args">起動オプション</label>
+        <input type="text" class="mono" id="server_args" value="-publiclobby" spellcheck="false">
+        <div class="hint">PalServer.sh に渡す引数。ポートは上の欄で指定します</div>
+      </div>
+    </details>
+
+    <button class="btn btn-primary btn-full" id="setup-btn" type="submit">保存して Palworld を導入する</button>
+  </form>
+
+  <!-- 導入の進み具合 -->
+  <section class="card hidden" id="install-card">
+    <h1>Palworld 専用サーバーの導入</h1>
+    <p class="lead">SteamCMD と本体（数GB）をダウンロードします。回線によっては 10 分以上かかります。この画面は閉じても導入は続きます。</p>
+    <div class="msg error hidden" id="install-msg" role="alert"></div>
+    <div class="status"><span class="dot" id="install-dot"></span><span id="install-label">状態を確認中</span></div>
+    <div class="log" id="install-log" aria-live="polite"></div>
+    <div class="actions">
+      <button class="btn hidden" id="install-retry" type="button">もう一度導入する</button>
+      <a class="btn btn-primary hidden" id="install-open" href="./">管理画面を開く</a>
+      <a class="btn" href="./" id="install-skip">導入を待たずに管理画面へ</a>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+let pollTimer = null;
+
+function showForm() {
+  document.getElementById('setup-form').classList.remove('hidden');
+  document.getElementById('install-card').classList.add('hidden');
+  // タイムゾーンの候補（ブラウザが対応していれば）
+  try {
+    const list = document.getElementById('tz-list');
+    for (const tz of Intl.supportedValuesOf('timeZone')) list.append(new Option(tz));
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (here) document.getElementById('timezone').value = here;
+  } catch (e) { /* 古いブラウザでは候補を出さない */ }
+  document.getElementById('setup_token').focus();
+}
+
+function showInstall(snap) {
+  document.getElementById('setup-form').classList.add('hidden');
+  document.getElementById('install-card').classList.remove('hidden');
+  if (snap) renderInstall(snap);
+  if (!pollTimer) pollTimer = setInterval(pollInstall, 2000);
+  pollInstall();
+}
+
+function renderInstall(snap) {
+  pmRenderInstall(snap, { dot: 'install-dot', label: 'install-label', log: 'install-log' });
+  const done = snap.state === 'done';
+  const failed = snap.state === 'failed';
+  document.getElementById('install-open').classList.toggle('hidden', !done);
+  document.getElementById('install-skip').classList.toggle('hidden', done);
+  document.getElementById('install-retry').classList.toggle('hidden', !failed);
+  if ((done || failed) && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+async function pollInstall() {
+  try {
+    const s = await pmApi('GET', '/api/setup/status');
+    // manager を再起動したあとはジョブの記録が消えるので、保存済みの状態で判断する
+    const snap = s.install.state === 'idle' && s.install_state !== 'none'
+      ? { ...s.install, state: s.install_state === 'running' ? 'failed' : s.install_state,
+          error: s.install_state === 'running' ? '導入の途中で manager が再起動しました' : null }
+      : s.install;
+    renderInstall(snap);
+    pmMsg('install-msg', '');
+  } catch (e) {
+    if (e.status === 401) return pmToLogin();
+    pmMsg('install-msg', e.message);
+  }
+}
+
+(async () => {
+  try {
+    const s = await pmApi('GET', '/api/auth/state');
+    if (!s.setup_completed) return showForm();
+    if (!s.authenticated) return pmToLogin();
+    showInstall(null);
+  } catch (e) {
+    showForm();
+    pmMsg('setup-msg', e.message);
+  }
+})();
+
+document.getElementById('setup-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  pmMsg('setup-msg', '');
+  if (pmVal('manager_password') !== pmVal('manager_password2')) {
+    pmMsg('setup-msg', '管理画面のパスワードが一致しません');
+    return;
+  }
+  const body = {
+    setup_token: pmVal('setup_token').trim(),
+    manager_password: pmVal('manager_password'),
+    admin_password: pmVal('admin_password'),
+    server_name: pmVal('server_name').trim(),
+    timezone: pmVal('timezone').trim(),
+    env: pmVal('env'),
+    game_port: parseInt(pmVal('game_port'), 10) || 8211,
+    rest_port: parseInt(pmVal('rest_port'), 10) || 8212,
+    discord_webhook_url: pmVal('discord_webhook_url').trim(),
+    discord_lifecycle_webhook_url: pmVal('discord_lifecycle_webhook_url').trim(),
+    server_args: pmVal('server_args').trim(),
+  };
+  const btn = document.getElementById('setup-btn');
+  btn.disabled = true;
+  try {
+    const r = await pmApi('POST', '/api/setup', body);
+    // パスワードを画面に残さない
+    for (const id of ['manager_password', 'manager_password2', 'admin_password', 'setup_token']) {
+      document.getElementById(id).value = '';
+    }
+    showInstall(r.install);
+    if (r.install_error) pmMsg('install-msg', '導入を始められませんでした: ' + r.install_error);
+  } catch (e) {
+    pmMsg('setup-msg', e.message);
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('install-retry').addEventListener('click', async () => {
+  const btn = document.getElementById('install-retry');
+  btn.disabled = true;
+  try {
+    const snap = await pmApi('POST', '/api/setup/install');
+    showInstall(snap);
+  } catch (e) {
+    if (e.status === 401) return pmToLogin();
+    pmMsg('install-msg', e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

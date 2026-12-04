@@ -342,6 +342,7 @@ button.topnav-item:hover { background: var(--accent-soft); color: var(--accent);
 }
 .nav-item svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .nav-item:hover { color: #fff; background: var(--side-hover); text-decoration: none; }
+a.nav-item { text-decoration: none; }
 .nav-item.active {
   color: var(--side-active-text);
   font-weight: 700;
@@ -997,6 +998,15 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
         ログ
       </button>
+      <div class="nav-label">manager</div>
+      <a class="nav-item" href="settings.html">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        設定
+      </a>
+      <button class="nav-item" id="logout-btn" type="button">
+        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        ログアウト
+      </button>
     </nav>
     <aside id="workspace-explorer" aria-label="ワークスペース">
       <div class="explorer-heading"><span id="explorer-title">エクスプローラー</span><button type="button" id="explorer-refresh" class="btn-icon" aria-label="ファイル一覧を更新">↻</button></div>
@@ -1593,25 +1603,6 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   </div>
 </div>
 
-<!-- sudo パスワード入力モーダル -->
-<div class="overlay hidden" id="sudo-password-modal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sudo-password-title">
-    <form id="sudo-password-form">
-      <h3 id="sudo-password-title">sudoパスワードの入力</h3>
-      <p class="modal-body">更新スクリプトをroot権限で実行するため、palworld-userユーザーのsudoパスワードを入力してください。sudoersでrootpwまたはtargetpwを設定している場合は、その設定に従います。NOPASSWDなど、パスワード認証を免除する構成ではこの入力方式を使用しないでください。</p>
-      <div class="field">
-        <label for="sudo-password-input">palworld-userのsudoパスワード</label>
-        <input class="input input-full" id="sudo-password-input" type="password" autocomplete="new-password" maxlength="1024" required>
-      </div>
-      <p class="note">入力値は設定ファイルやメンテナンス履歴へ保存しません。認証付きHTTPSの管理画面でのみ入力してください。</p>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" id="sudo-password-cancel" type="button">キャンセル</button>
-        <button class="btn btn-warn" id="sudo-password-submit" type="submit">アップデート開始</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- プレイヤー操作モーダル -->
 <div class="overlay hidden" id="player-modal">
   <div class="modal">
@@ -1666,10 +1657,16 @@ let lastMaintenanceState = null;
 let lastMaintenanceFingerprint = null;
 let lastMaintenanceAt = 0;
 let lastShutdownAt = 0;
-let pendingUpdateRequest = null;
 let rankingCsvBusy = false;
 
 /* ─── API ────────────────────────────────────────────────────────── */
+/* ログインが切れたらログイン画面へ（何度呼ばれても 1 回だけ移る） */
+let leavingToLogin = false;
+function goLogin() {
+  if (leavingToLogin) return;
+  leavingToLogin = true;
+  location.replace('login.html');
+}
 async function api(method, path, body) {
   const opts = {
     method,
@@ -1679,6 +1676,7 @@ async function api(method, path, body) {
   };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(API + path, opts);
+  if (res.status === 401) { goLogin(); throw new Error('ログインしてください'); }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || res.statusText);
@@ -1778,7 +1776,7 @@ async function loadNotifyStatus() {
       lbl.textContent = 'Discord通知: 未設定';
       const desc = document.getElementById('discord-test-desc');
       const btn = document.getElementById('discord-test-btn');
-      if (desc) desc.textContent = 'DISCORD_WEBHOOK_URL が未設定です。/etc/palworld-manager.env に設定してサービスを再起動してください。';
+      if (desc) desc.textContent = 'Discord の Webhook URL が未設定です。サイドバーの「設定」で登録してください。';
       if (btn) btn.disabled = true;
     }
   } catch(e) { /* 無視 */ }
@@ -1881,7 +1879,7 @@ function currentTab() {
   const active = document.querySelector('.nav-item.active');
   return active ? active.dataset.tab : 'dashboard';
 }
-document.querySelectorAll('.nav-item').forEach(btn => {
+document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.nav-item').forEach(b => {
       b.classList.remove('active');
@@ -2196,6 +2194,7 @@ async function exportRankingCsv() {
       API + '/api/ranking/export.csv?metric=' + encodeURIComponent(metric),
       { method: 'GET', cache: 'no-store', credentials: 'same-origin' }
     );
+    if (response.status === 401) { goLogin(); return; }
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: response.statusText }));
       throw new Error(error.detail || response.statusText);
@@ -2240,7 +2239,7 @@ const WORLD_LABELS = {
    - 2点キャリブレーション: 既知2点のワールド座標 w1,w2 が画像上の正規化位置 u1,u2 に見えるとき
      scale = (w2 - w1) / (u2 - u1), min = w1 - u1 * scale, max = min + scale で逆算できる */
 const WORLD_MAP_CONFIG = {
-  imageUrls: ['/static/worldmap.png', '/static/worldmap.webp'],  // 先に見つかった方を使う
+  imageUrls: ['/assets/worldmap.png', '/assets/worldmap.webp'],  // 先に見つかった方を使う
   world: { minX: -1100247, maxX: 349753, minY: -725018, maxY: 724982 },
   invertU: false,  // 東西が鏡像になっていたら true
   invertV: false,  // 南北が鏡像になっていたら true
@@ -3117,50 +3116,8 @@ function startMaintenance() {
     message,
   };
   openModal('安全な' + label + 'の確認', playerWarning + ' 予告後にワールドを保存して' + label + 'します。', () => {
-    if (action === 'update') {
-      openSudoPasswordModal(payload, label);
-      return;
-    }
     submitMaintenance(payload, label);
   });
-}
-
-function openSudoPasswordModal(payload, label) {
-  const input = document.getElementById('sudo-password-input');
-  input.value = '';
-  pendingUpdateRequest = { payload, label };
-  document.getElementById('sudo-password-modal').classList.remove('hidden');
-  requestAnimationFrame(() => input.focus());
-}
-
-function closeSudoPasswordModal() {
-  document.getElementById('sudo-password-input').value = '';
-  document.getElementById('sudo-password-modal').classList.add('hidden');
-  pendingUpdateRequest = null;
-}
-
-function submitSudoPassword(event) {
-  event.preventDefault();
-  if (!pendingUpdateRequest) return;
-  const input = document.getElementById('sudo-password-input');
-  if (!input.value) {
-    toast('sudoパスワードを入力してください', 'error');
-    input.focus();
-    return;
-  }
-
-  const pending = pendingUpdateRequest;
-  let sudoPassword = input.value;
-  const payload = { ...pending.payload, sudo_password: sudoPassword };
-  input.value = '';
-  closeSudoPasswordModal();
-
-  // api() は最初の await より前にJSON文字列化する。直後に参照を破棄し、
-  // DOMやグローバル状態へパスワードを残さない。
-  const submission = submitMaintenance(payload, pending.label);
-  sudoPassword = '';
-  delete payload.sudo_password;
-  void submission;
 }
 
 async function submitMaintenance(payload, label) {
@@ -3681,8 +3638,6 @@ document.getElementById('log-clear-btn').addEventListener('click', clearLogs);
 
 document.getElementById('modal-cancel').addEventListener('click', closeModal);
 document.getElementById('modal-ok').addEventListener('click', () => { const cb = modalCb; closeModal(); if (cb) cb(); });
-document.getElementById('sudo-password-cancel').addEventListener('click', closeSudoPasswordModal);
-document.getElementById('sudo-password-form').addEventListener('submit', submitSudoPassword);
 
 document.getElementById('player-modal-cancel').addEventListener('click', closePlayerModal);
 document.getElementById('player-modal-ok').addEventListener('click', execPlayerAction);
@@ -3759,7 +3714,27 @@ document.addEventListener('click', e => {
 applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
 
 /* ─── 初期化 ─────────────────────────────────────────────────────── */
-document.addEventListener('DOMContentLoaded', () => { initWorkspace(); initApp(); });
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  try { await fetch(API + '/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch(e) { /* 失敗してもログイン画面へ */ }
+  location.replace('login.html');
+});
+
+/* 初期設定前は setup.html、未ログインは login.html へ移る */
+async function bootApp() {
+  try {
+    const res = await fetch(API + '/api/auth/state', { cache: 'no-store', credentials: 'same-origin' });
+    const s = await res.json();
+    if (!s.setup_completed) { location.replace('setup.html'); return; }
+    if (!s.authenticated) { goLogin(); return; }
+  } catch(e) { /* manager に届かないときは各画面のエラー表示に任せる */ }
+  initWorkspace();
+  initApp();
+  try {
+    const st = await api('GET', '/api/setup/status');
+    if (st.install_state !== 'done') toast('Palworld 本体の導入が終わっていません。サイドバーの「設定」で状態を確かめてください', 'info');
+  } catch(e) { /* 無視 */ }
+}
+document.addEventListener('DOMContentLoaded', bootApp);
 </script>
 <script src="/ui/workspace.js"></script>
 </body>

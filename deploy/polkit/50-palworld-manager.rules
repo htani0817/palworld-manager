@@ -1,0 +1,12 @@
+// palworld ユーザー（manager）に、palworld.service の起動・停止・再起動だけを許す。
+// sudo は使わない。ほかのサービスや enable/disable は許さない。
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "palworld" &&
+        action.lookup("unit") === "palworld.service") {
+        var verb = action.lookup("verb");
+        if (verb === "start" || verb === "stop" || verb === "restart") {
+            return polkit.Result.YES;
+        }
+    }
+});

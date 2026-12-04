@@ -1,0 +1,38 @@
+[Unit]
+Description=Palworld Server Manager (Web UI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=palworld
+Group=palworld
+# journalctl でゲームサーバーのログを読むため
+SupplementaryGroups=systemd-journal
+ExecStart=/usr/bin/palworld-manager serve --listen 127.0.0.1:18080 --data-dir /var/lib/palworld-manager
+Restart=on-failure
+RestartSec=5
+# 停止時は実行中の処理（再起動・バックアップ）が区切りまで進むのを最大 20 秒ずつ待つ
+KillMode=mixed
+TimeoutStopSec=90
+
+# 書き込めるのはゲームの置き場所とデータフォルダだけにする
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/palworld /var/lib/palworld-manager
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0027
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=palworld-manager
+
+[Install]
+WantedBy=multi-user.target

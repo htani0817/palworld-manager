@@ -1,14 +1,8 @@
-# Python
-__pycache__/
-.pytest_cache/
-*.py[cod]
-.venv/
-venv/
+# Rust のビルド出力
+manager/target/
 
-# 実行時に生成される状態ファイル
-backend/schedules.json
-backend/ranking.json*
-backend/manager_history.db*
+# ローカル確認で作るデータ
+.preview-data/
 /log/
 
 # INI バックアップ
@@ -16,12 +10,9 @@ backend/manager_history.db*
 
 # ローカル環境変数（秘密情報を含むため）
 .env
-palworld-manager.env
 
 # 座標マップ用のワールドマップ画像（ゲーム素材のため再配布しない）
 frontend/assets/
 
-# ローカル検証用の依存・生成データ
-.dev-deps/
-.preview-data/
-backend/backups/
+# Python のキャッシュ（tools/ のモック）
+__pycache__/
