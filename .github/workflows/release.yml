@@ -4,7 +4,8 @@ name: build
 
 on:
   push:
-    branches: [main]
+    # ft/rhel9 は main にマージしない長期ブランチなので、push でも配布物を作る
+    branches: [main, ft/rhel9]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
