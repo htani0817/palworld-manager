@@ -19,6 +19,12 @@ async function pmApi(method, path, body) {
     throw err;
   }
   const data = await res.json().catch(() => ({}));
+  if ([502, 503, 504].includes(res.status) && !data.detail) {
+    // nginx まで届いたが、その先の manager に中継できなかった（manager 自身の 502 には detail がある）
+    const err = new Error('manager に届きません（HTTP ' + res.status + '）。サーバーで systemctl status palworld-manager と /var/log/nginx/error.log を確かめてください');
+    err.status = res.status;
+    throw err;
+  }
   if (!res.ok) {
     const err = new Error(data.detail || res.statusText || '処理に失敗しました');
     err.status = res.status;

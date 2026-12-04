@@ -1700,14 +1700,15 @@ function el(tag, opts = {}, children = []) {
 function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
 /* ─── フラッシュバー（AWS コンソール flashbar 風） ──────────────── */
-function toast(msg, type = 'info') {
+/* ms を 0 にすると自動では消えない */
+function toast(msg, type = 'info', ms = 4500) {
   const icons = { success: '✓', error: '✕', info: 'ℹ' };
   const node = el('div', { class: 'toast ' + type }, [
     el('span', { class: 'toast-icon', text: icons[type] || 'ℹ' }),
     el('span', { class: 'toast-msg', text: msg }),
   ]);
   document.getElementById('toast-wrap').append(node);
-  setTimeout(() => node.remove(), 4500);
+  if (ms > 0) setTimeout(() => node.remove(), ms);
 }
 
 /* ─── アプリ初期化 ───────────────────────────────────────────────── */
@@ -3711,7 +3712,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#topnav-search-wrap')) searchResults.classList.remove('open');
 });
 
-applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+applyTheme(localStorage.getItem(THEME_KEY) || 'light');
 
 /* ─── 初期化 ─────────────────────────────────────────────────────── */
 document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -3721,12 +3722,19 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
 
 /* 初期設定前は setup.html、未ログインは login.html へ移る */
 async function bootApp() {
+  let reachable = true;
   try {
     const res = await fetch(API + '/api/auth/state', { cache: 'no-store', credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const s = await res.json();
     if (!s.setup_completed) { location.replace('setup.html'); return; }
     if (!s.authenticated) { goLogin(); return; }
-  } catch(e) { /* manager に届かないときは各画面のエラー表示に任せる */ }
+  } catch(e) {
+    /* manager に届かないときは、空の画面だけにならないよう消えない通知を出す */
+    reachable = false;
+    toast('manager に届きません（' + e.message + '）。サーバーで systemctl status palworld-manager と /var/log/nginx/error.log を確かめてから、ページを読み込み直してください', 'error', 0);
+  }
+  if (!reachable) { initWorkspace(); return; }
   initWorkspace();
   initApp();
   try {

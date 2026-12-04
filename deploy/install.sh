@@ -119,6 +119,9 @@ if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
         semanage port -a -t http_port_t -p tcp "$p" 2>/dev/null \
             || semanage port -m -t http_port_t -p tcp "$p"
     done
+    # nginx から manager への中継を許す（ポートのラベルだけでは 502 になる）
+    semodule -i "$HERE/selinux/palworld_manager.cil" \
+        || die "SELinux のポリシーを入れられません（semodule -i deploy/selinux/palworld_manager.cil）"
     semanage fcontext -a -t httpd_sys_content_t "${WWW_DIR}(/.*)?" 2>/dev/null \
         || semanage fcontext -m -t httpd_sys_content_t "${WWW_DIR}(/.*)?"
     restorecon -R "$WWW_DIR"

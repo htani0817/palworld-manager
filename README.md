@@ -79,7 +79,7 @@ sudo ./deploy/install.sh
 - `nginx`、`glibc.i686`、`libstdc++.i686`（steamcmd 用）、`policycoreutils-python-utils` を入れる
 - ユーザー `palworld` と、`/opt/palworld`・`/var/lib/palworld-manager` を作る
 - manager と画面を配置し、systemd のユニット、polkit のルール、nginx の設定を入れる
-- SELinux が有効なら、ポートとファイルのラベルを付ける（SELinux は enforcing のまま使える）
+- SELinux が有効なら、ポートとファイルのラベルを付け、nginx から manager へ中継するためのポリシー（`deploy/selinux/palworld_manager.cil`）を入れる（SELinux は enforcing のまま使える）
 - firewalld が動いていれば、ゲームのポート（`8211/udp`）と画面のポート（`8080/tcp`）を開ける
 - nginx と manager を起動する
 

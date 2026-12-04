@@ -1,0 +1,7 @@
+; palworld-manager 用の SELinux ポリシー（install.sh が semodule -i で入れる）
+; nginx（httpd_t）から manager（127.0.0.1:18080、http_port_t）へ中継するための許可。
+; RHEL 9 の既定では、nginx は http_port_t のポートへも接続できない。
+; httpd_can_network_connect を有効にすると全ポートへ接続できてしまうので、
+; http_port_t のポートへの接続だけを許す。
+; 外すとき: semodule -r palworld_manager
+(allow httpd_t http_port_t (tcp_socket (name_connect)))
