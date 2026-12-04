@@ -29,7 +29,8 @@ jobs:
         with:
           node-version: 22
       - name: 画面のテスト
-        run: node --test frontend/tests/
+        # Node 22 はフォルダを渡すとファイルとして読もうとして失敗するので、ファイル名で渡す
+        run: node --test frontend/tests/*.test.cjs
       - name: 導入スクリプトの構文
         run: bash -n deploy/install.sh
 
