@@ -17,6 +17,8 @@ Restart=on-failure
 RestartSec=10
 # 停止はまず SIGINT（保存して終了）を送る
 KillSignal=SIGINT
+# SIGINT で止めると終了コード 130 で終わるので、失敗として扱わない
+SuccessExitStatus=130
 TimeoutStopSec=60
 LimitNOFILE=100000
 

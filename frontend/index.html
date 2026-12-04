@@ -2457,7 +2457,7 @@ function renderWorldMap() {
     svg.append(content);
   }
   if (!points.length) {
-    if (worldMapImage.status === 'missing') noteParts.push('マップ画像未設定（frontend/assets/worldmap.png または .webp）');
+    if (worldMapImage.status === 'missing') noteParts.push('マップ画像未設定（サーバーの /usr/share/palworld-manager/www/assets/ に worldmap.png か .webp を置く）');
     document.getElementById('world-point-note').textContent = noteParts.join(' / ');
     svg.append(svgNode('text', { x: 400, y: 250, 'text-anchor': 'middle', class: 'world-map-empty' }, '表示できる座標データがありません'));
     return;
@@ -2483,7 +2483,7 @@ function renderWorldMap() {
     if (outOfRange) noteParts.push('マップ範囲外 ' + outOfRange + '件（ダンジョン・世界樹内部等）');
   } else {
     /* ── フォールバック: 点群のバウンディングボックスで相対配置（従来動作） ── */
-    if (worldMapImage.status === 'missing') noteParts.push('マップ画像未設定（frontend/assets/worldmap.png または .webp）');
+    if (worldMapImage.status === 'missing') noteParts.push('マップ画像未設定（サーバーの /usr/share/palworld-manager/www/assets/ に worldmap.png か .webp を置く）');
     const xs = points.map(p => Number(p.x));
     const ys = points.map(p => Number(p.y));
     let minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);

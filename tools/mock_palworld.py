@@ -130,6 +130,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_text("Not Found", 404)
         if not self.authorized():
             return
+        if self.headers.get("Content-Length") is None:
+            # 本物と同じく、Content-Length の無い POST は 411 で断る
+            return self.send_text('{"errorCode": "errors.com.epicgames.httpserver.missing_content_length_header", "errorMessage": ""}', 411)
         body = self.read_body()
         if body is None:
             return self.send_text("Bad Request", 400)

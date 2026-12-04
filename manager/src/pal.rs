@@ -65,6 +65,7 @@ impl App {
             let c = self.config();
             (c.pal_base_url(), c.admin_password.clone())
         };
+        let is_post = method == reqwest::Method::POST;
         let mut req = self
             .http
             .request(method, format!("{base}{path}"))
@@ -72,6 +73,9 @@ impl App {
             .timeout(timeout);
         if let Some(b) = body {
             req = req.json(&b);
+        } else if is_post {
+            // Palworld は Content-Length の無い POST を 411 で断る（/save、/stop）
+            req = req.header(reqwest::header::CONTENT_LENGTH, 0);
         }
         let res = req.send().await.map_err(map_err)?;
         let status = res.status();
