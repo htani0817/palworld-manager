@@ -1,7 +1,7 @@
 // ログイン・初期設定・設定ページで共通に使う関数
 'use strict';
 
-document.documentElement.dataset.theme = localStorage.getItem('pal_theme') || 'dark';
+document.documentElement.dataset.theme = localStorage.getItem('pal_theme') || 'light';
 
 /** API を呼ぶ。失敗したら detail を message にした Error を投げる（status 付き） */
 async function pmApi(method, path, body) {
