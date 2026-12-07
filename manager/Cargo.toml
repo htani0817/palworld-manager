@@ -1,6 +1,6 @@
 [package]
 name = "palworld-manager"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2021"
 description = "Palworld 専用サーバーの管理画面（RHEL 9 向け）"
 license = "MIT"
