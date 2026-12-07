@@ -870,6 +870,52 @@ impl BackupState {
     }
 }
 
+// ---- ワールドリセット ----
+
+/// SaveGames/<番号>/<ワールドID>/Level.sav を持つフォルダを探し、キー（saves/0/<ID>）で返す。
+/// リンクや「.」で始まる名前はたどらない。
+fn find_worlds(roots: &Roots) -> FResult<Vec<String>> {
+    let mut out = Vec::new();
+    if !roots.saves.is_dir() {
+        return Ok(out);
+    }
+    for user in std::fs::read_dir(&roots.saves)? {
+        let user = user?;
+        let un = user.file_name().to_string_lossy().into_owned();
+        if un.starts_with('.') || !user.file_type()?.is_dir() {
+            continue;
+        }
+        for w in std::fs::read_dir(user.path())? {
+            let w = w?;
+            let wn = w.file_name().to_string_lossy().into_owned();
+            if wn.starts_with('.') || !w.file_type()?.is_dir() {
+                continue;
+            }
+            if w.path().join("Level.sav").is_file() {
+                out.push(format!("saves/{un}/{wn}"));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// ワールドを退避バックアップしてから削除する。サーバーは止めてから呼ぶこと。
+/// 次にサーバーが起動したとき、新しいワールドが作られる。設定ファイルには触らない。
+fn reset_world(roots: &Roots) -> FResult<Value> {
+    let worlds = find_worlds(roots)?;
+    if worlds.is_empty() {
+        return rule("リセットするワールドが見つかりません");
+    }
+    // 退避に失敗したら何も消さない
+    let meta = create(roots, "ワールドリセット前の自動退避", "ワールドリセットの直前に自動で作成", &worlds, "stopped")?;
+    for key in &worlds {
+        let path = roots.safe_path(key, true)?;
+        std::fs::remove_dir_all(&path)?;
+    }
+    Ok(json!({ "backup_id": meta["id"], "removed_worlds": worlds }))
+}
+
 fn roots_of(app: &App) -> Roots {
     Roots::new(&app.config(), app.backup.dir.clone())
 }
@@ -885,6 +931,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> FResult<T> + Send + 'st
 enum Action {
     Create { label: String, description: String, paths: Vec<String> },
     Restore { id: String },
+    ResetWorld,
 }
 
 impl App {
@@ -906,6 +953,7 @@ impl App {
         let name = match &action {
             Action::Create { .. } => "create",
             Action::Restore { .. } => "restore",
+            Action::ResetWorld => "reset",
         };
         let job = json!({
             "id": util::random_hex(16),
@@ -968,6 +1016,47 @@ impl App {
                         .map_err(|e| e.message())?;
                     let count = meta["files"].as_array().map(Vec::len).unwrap_or(0);
                     Ok((json!({ "backup_id": meta["id"], "file_count": count }), "バックアップを作成しました"))
+                }
+                Action::ResetWorld => {
+                    let was_running = status == "active";
+                    if was_running {
+                        st.set_job(|j| {
+                            j.insert("message".into(), json!("サーバーを停止しています"));
+                        });
+                        self.announce_quiet("ワールドリセットのため、サーバーを停止します").await;
+                        let out = self.systemctl("stop", Duration::from_secs(120)).await;
+                        if out.code != 0 {
+                            return Err(format!("サーバーを停止できません: {}", out.stderr));
+                        }
+                        if self.service_active_state().await.stdout.trim() == "active" {
+                            return Err("サーバーが停止しませんでした".into());
+                        }
+                    }
+                    st.set_job(|j| {
+                        j.insert("message".into(), json!("ワールドを退避してから削除しています"));
+                    });
+                    let res = blocking(move || reset_world(&roots)).await.map_err(|e| e.message());
+                    // 失敗しても、もともと動いていたなら起動し直す
+                    if was_running {
+                        st.set_job(|j| {
+                            j.insert("message".into(), json!("サーバーを起動しています"));
+                        });
+                        let out = self.systemctl("start", Duration::from_secs(60)).await;
+                        if out.code != 0 {
+                            let why = format!("サーバーを起動できません: {}", out.stderr);
+                            return Err(match res {
+                                Ok(_) => format!("ワールドはリセットしましたが、{why}"),
+                                Err(e) => format!("{e}（{why}）"),
+                            });
+                        }
+                    }
+                    let v = res?;
+                    let msg = if was_running {
+                        "ワールドをリセットし、サーバーを起動しました"
+                    } else {
+                        "ワールドをリセットしました。次の起動で新しいワールドが作られます"
+                    };
+                    Ok((v, msg))
                 }
             }
         }
@@ -1200,6 +1289,20 @@ pub async fn restore_backup(
     Ok(util::json_no_store(StatusCode::ACCEPTED, json!({ "job": job })))
 }
 
+#[derive(Deserialize)]
+pub struct ResetReq {
+    confirm: String,
+}
+
+/// ワールドリセット。稼働中なら停止 → 退避バックアップ → 削除 → 起動、をジョブで行う。
+pub async fn reset_world_api(State(app): State<App>, JsonBody(req): JsonBody<ResetReq>) -> Result<Response, ApiError> {
+    if req.confirm != "RESET" {
+        return Err(unprocessable("confirm に RESET を指定してください"));
+    }
+    let job = app.start_backup_job(Action::ResetWorld)?;
+    Ok(util::json_no_store(StatusCode::ACCEPTED, json!({ "job": job })))
+}
+
 pub async fn delete_backup(State(app): State<App>, UrlPath(id): UrlPath<String>) -> Result<Response, ApiError> {
     let _guard = app.ops.exclusive().await.map_err(ApiError::no_store)?;
     let roots = roots_of(&app);
@@ -1317,6 +1420,25 @@ mod tests {
         assert_eq!(std::fs::read(r.saves.join("0/world/Level.sav")).unwrap(), b"level-data");
         assert!(move_to_trash(&r, &id).is_ok());
         assert!(matches!(detail(&r, &id), Err(FileError::NotFound)));
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn reset_world_backs_up_then_removes() {
+        let (base, r) = temp_roots("reset");
+        std::fs::create_dir_all(r.saves.join("0/world/Players")).unwrap();
+        std::fs::write(r.saves.join("0/world/Players/p.sav"), b"player").unwrap();
+        // Level.sav が無いフォルダはワールドとして扱わない
+        std::fs::create_dir_all(r.saves.join("0/empty")).unwrap();
+        assert_eq!(find_worlds(&r).ok().unwrap(), vec!["saves/0/world".to_string()]);
+        let res = reset_world(&r).ok().unwrap();
+        assert!(!r.saves.join("0/world").exists());
+        assert!(r.saves.join("0/empty").exists());
+        let id = res["backup_id"].as_str().unwrap().to_string();
+        let d = detail(&r, &id).ok().unwrap();
+        assert_eq!(d["files"].as_array().unwrap().len(), 2);
+        // ワールドが無ければ何もしない
+        assert!(matches!(reset_world(&r), Err(FileError::Rule(_))));
         let _ = std::fs::remove_dir_all(base);
     }
 }

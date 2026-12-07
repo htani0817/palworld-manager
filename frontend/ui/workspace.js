@@ -2,32 +2,19 @@
 'use strict';
 let workspaceStatusAt = 0;
 const workspace = {
-  tabs: ['dashboard'], directory: 'config', editors: new Map(), activeEditor: null,
+  directory: 'config', editors: new Map(), activeEditor: null,
   backupId: null, backups: [], backupBusy: false, fileRequest: 0, detailRequest: 0,
   jobBusy: false, lastJob: null, scheduleLoaded: false, iniCategory: 'all',
   editorIntent: 0, editorRequests: new Map(),
 };
 const wsNode = id => document.getElementById(id);
-const workspaceLabels = { ...TAB_LABELS, logs: 'コンソール' };
-const workspaceSymbols = { dashboard: '▦', players: '♙', world: '◎', files: '▱', ini: '⚙', backups: '▤', logs: '›_', schedule: '◷', operations: '◈', history: '↗', ranking: '♜', commands: '›_' };
 
 function workspaceButton(label, action, cls = 'btn btn-ghost btn-sm') {
   return el('button', {text: label, class: cls, attrs: {type: 'button'}, on: {click: action}});
 }
 
 function initWorkspace() {
-  document.querySelectorAll('#sidebar .nav-item').forEach(button => {
-    const label = workspaceLabels[button.dataset.tab];
-    button.title = label;
-    button.setAttribute('aria-label', label);
-  });
   document.querySelectorAll('[data-open]').forEach(button => button.addEventListener('click', () => navTo(button.dataset.open)));
-  const shortcuts = wsNode('explorer-shortcuts');
-  for (const tab of ['dashboard', 'players', 'world', 'backups', 'ini', 'logs', 'schedule']) {
-    shortcuts.append(el('button', {class: 'explorer-link', dataset: {view: tab}, attrs: {type: 'button'}, on: {click: () => navTo(tab)}}, [
-      el('span', {text: workspaceSymbols[tab], attrs: {'aria-hidden': 'true'}}), el('span', {text: workspaceLabels[tab]}),
-    ]));
-  }
   wsNode('main-col').append(el('footer', {class: 'workspace-footer'}, [
     workspaceButton('›_ コンソール', () => navTo('logs'), ''),
     el('span', {class: 'footer-detail', text: 'Palworld Server Manager · Web workspace'}),
@@ -82,51 +69,16 @@ function initWorkspace() {
   installIniCategories();
   installConsole();
   installModalAccessibility();
-  renderWorkspaceTabs();
   workspaceNavigate('dashboard');
   loadFileTree();
   setInterval(() => { if (!document.hidden && (workspace.backupBusy || currentTab() === 'backups')) refreshBackupJob(); }, 2000);
 }
 
 function workspaceNavigate(tab) {
-  if (!workspace.tabs.includes(tab)) workspace.tabs.push(tab);
-  renderWorkspaceTabs(tab);
-  document.querySelectorAll('.explorer-link').forEach(link => link.classList.toggle('active', link.dataset.view === tab));
   wsNode('explorer-title').textContent = ['ini', 'files'].includes(tab) ? '設定・ファイル' : 'エクスプローラー';
   if (tab === 'files') loadWorkspaceFiles(workspace.directory);
   if (tab === 'backups') { loadBackups(); if (!workspace.scheduleLoaded) loadBackupSchedule(); refreshBackupJob(); }
   wsNode('content').scrollTop = 0;
-}
-
-function renderWorkspaceTabs(active = currentTab()) {
-  const container = wsNode('workspace-tabs');
-  clear(container);
-  workspace.tabs.forEach(tab => {
-    const selected = tab === active;
-    const button = workspaceButton((workspaceSymbols[tab] || '') + '  ' + workspaceLabels[tab], () => navTo(tab), '');
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-selected', String(selected));
-    button.setAttribute('aria-controls', 'tab-' + tab);
-    button.tabIndex = selected ? 0 : -1;
-    button.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      let index = workspace.tabs.indexOf(tab);
-      index = event.key === 'Home' ? 0 : event.key === 'End' ? workspace.tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + workspace.tabs.length) % workspace.tabs.length;
-      navTo(workspace.tabs[index]);
-      wsNode('workspace-tabs').querySelector('[aria-selected="true"]').focus();
-    });
-    const children = [button];
-    if (tab !== 'dashboard') {
-      const close = workspaceButton('×', () => {
-        workspace.tabs = workspace.tabs.filter(item => item !== tab);
-        if (currentTab() === tab) navTo(workspace.tabs[workspace.tabs.length - 1]);
-        else renderWorkspaceTabs();
-      }, '');
-      close.setAttribute('aria-label', workspaceLabels[tab] + 'のタブを閉じる'); children.push(close);
-    }
-    container.append(el('div', {class: 'workspace-tab' + (selected ? ' selected' : '')}, children));
-  });
 }
 
 function updateWorkspaceStatus({info, sys, svc}) {

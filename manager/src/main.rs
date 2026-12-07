@@ -279,6 +279,7 @@ fn build_router(app: App, www: Option<PathBuf>) -> Router {
         .route("/api/ranking/", get(ranking::ranking))
         .route("/api/ranking/export.csv", get(ranking::export_csv))
         .route("/api/world/snapshot", get(world::snapshot))
+        .route("/api/world/reset", post(workspace::reset_world_api))
         .route("/api/history/metrics", get(history::metrics))
         .route("/api/history/sessions", get(history::sessions))
         .route("/api/history/summary", get(history::summary))

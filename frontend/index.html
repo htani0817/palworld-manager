@@ -954,6 +954,9 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+      <!-- エクスプローラー（旧アイコン列と統合した 1 枚のパネル） -->
+      <div class="explorer-heading"><span id="explorer-title">エクスプローラー</span><button type="button" id="explorer-refresh" class="btn-icon" aria-label="ファイル一覧を更新">↻</button></div>
+      <div class="server-tree-name"><span class="dot dot-idle" id="tree-dot"></span><span id="tree-name">PALWORLD SERVER</span></div>
       <div class="nav-label">モニタリング</div>
       <button class="nav-item active" data-tab="dashboard" type="button" aria-current="page">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
@@ -998,6 +1001,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
         ログ
       </button>
+      <div class="explorer-section">サーバーファイル</div>
+      <div id="file-tree" aria-live="polite"><p class="note">ファイルを読み込み中…</p></div>
       <div class="nav-label">manager</div>
       <a class="nav-item" href="settings.html">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -1007,15 +1012,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         ログアウト
       </button>
-    </nav>
-    <aside id="workspace-explorer" aria-label="ワークスペース">
-      <div class="explorer-heading"><span id="explorer-title">エクスプローラー</span><button type="button" id="explorer-refresh" class="btn-icon" aria-label="ファイル一覧を更新">↻</button></div>
-      <div class="server-tree-name"><span class="dot dot-idle" id="tree-dot"></span><span id="tree-name">PALWORLD SERVER</span></div>
-      <div id="explorer-shortcuts"></div>
-      <div class="explorer-section">サーバーファイル</div>
-      <div id="file-tree" aria-live="polite"><p class="note">ファイルを読み込み中…</p></div>
       <div class="explorer-footer"><span class="dot dot-idle" id="explorer-dot"></span><span id="explorer-status">接続を確認中</span><small>単一サーバー ワークスペース</small></div>
-    </aside>
+    </nav>
     <button id="sidebar-backdrop" type="button" tabindex="-1" aria-label="メニューを閉じる" aria-hidden="true"></button>
 
     <!-- #content-topbar は #content の外に置く。
@@ -1034,6 +1032,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <div class="topnav-right">
           <span class="header-status" id="header-status">状態確認中</span>
           <button type="button" class="btn btn-primary btn-sm" data-svc="start" data-label="起動">▷ 起動</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-svc="restart" data-label="再起動">↻ 再起動</button>
           <button type="button" class="btn btn-ghost btn-sm" data-svc="stop" data-label="停止">□ 停止</button>
           <button class="topnav-item" id="theme-toggle" type="button" title="テーマ切替" style="padding:5px 8px;">
             <svg class="icon-moon" viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
@@ -1044,7 +1043,6 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         </div>
       </div>
 
-    <div id="workspace-tabs" role="tablist" aria-label="開いている画面"></div>
     <div id="content">
 
       <div id="shutdown-banner" class="hidden"></div>
@@ -1492,6 +1490,17 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
             <button class="btn btn-ghost btn-sm" id="shutdown-schedule-clear" type="button">解除</button>
           </div>
         </div>
+        <div class="card">
+          <div class="card-title">ワールドリセット</div>
+          <p class="note" style="margin-bottom:12px;">今のワールド（SaveGames 内のワールドフォルダ）を削除し、次の起動で新しいワールドを作らせます。削除の前にワールドを丸ごとバックアップに退避するので、「バックアップ」から復元できます。サーバー設定（PalWorldSettings.ini など）は変わりません。稼働中のときは停止してからリセットし、終わったら起動し直します。</p>
+          <div class="maintenance-actions">
+            <button class="btn btn-err btn-sm" id="world-reset-open" type="button">ワールドをリセット</button>
+          </div>
+          <div class="maintenance-status" aria-live="polite">
+            <div class="maintenance-status-line"><span class="status-tag idle" id="world-reset-state">待機中</span></div>
+            <div class="maintenance-detail" id="world-reset-detail">実行中のリセットはありません。</div>
+          </div>
+        </div>
         <div class="ops-grid">
           <div class="op-card">
             <div class="op-name">アナウンス</div>
@@ -1630,6 +1639,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   </div>
 </div>
 
+<div class="overlay hidden" id="world-reset-modal"><form class="modal" id="world-reset-form" role="dialog" aria-modal="true" aria-labelledby="world-reset-title"><h3 id="world-reset-title">ワールドをリセット</h3><p class="note">今のワールドを削除して、新しいワールドで始め直します。接続中のプレイヤーは切断されます。削除前のワールドはバックアップ一覧に「ワールドリセット前の自動退避」として残ります。</p><label class="field">確認のため「リセット」と入力してください<input class="input input-full" id="world-reset-confirm" autocomplete="off" required></label><div class="modal-actions"><button type="button" class="btn btn-ghost" id="world-reset-cancel">キャンセル</button><button type="submit" class="btn btn-err" id="world-reset-submit" disabled>リセットする</button></div></form></div>
 <div class="overlay hidden" id="backup-modal"><form class="modal" id="backup-form" role="dialog" aria-modal="true" aria-labelledby="backup-title"><h3 id="backup-title">バックアップを作成</h3><label class="field">名前<input class="input input-full" id="backup-label" required maxlength="80" placeholder="例：アップデート前"></label><label class="field">説明<textarea class="input input-full" id="backup-description" maxlength="500" rows="2" placeholder="このバックアップについて"></textarea></label><label class="field">対象<select class="input input-full" id="backup-scope"><option value="all">設定＋セーブデータ</option><option value="saves">セーブデータのみ</option><option value="config">設定ファイルのみ</option><option value="custom">ファイル・フォルダを指定</option></select></label><label class="field hidden" id="backup-paths-field">相対パス（1行に1件）<textarea class="input input-full" id="backup-paths" rows="3" placeholder="saves/0/ワールドID&#10;config/Engine.ini"></textarea></label><p class="note">稼働中はワールド保存後にコピーします。時点をそろえたバックアップはサーバー停止中に作成してください。</p><div class="modal-actions"><button type="button" class="btn btn-ghost" id="backup-cancel">キャンセル</button><button type="submit" class="btn btn-primary" id="backup-submit">作成する</button></div></form></div>
 <div id="toast-wrap" role="status" aria-live="polite"></div>
 
@@ -1810,7 +1820,6 @@ function renderSidebarState({ focusSidebar = false, focusToggle = false } = {}) 
   // モバイルでドロワーが開いているとき #content-topbar も inert にする。
   // 閉じる経路はサイドバー内の #sidebar-close ボタンで提供するため操作不能にしても問題ない。
   contentTopbar.toggleAttribute('inert', mobile && open);
-  document.getElementById('workspace-tabs').toggleAttribute('inert', mobile && open);
   document.querySelector('.workspace-footer')?.toggleAttribute('inert', mobile && open);
   // 背景はポインター操作専用。閉じる操作は #sidebar-close と Escape からも行える。
   sidebarBackdrop.setAttribute('aria-hidden', 'true');
@@ -1899,7 +1908,7 @@ document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
     if (tab === 'world') loadWorld();
     if (tab === 'history') loadHistory();
     if (tab === 'ini') loadIni();
-    if (tab === 'operations') loadMaintenanceStatus();
+    if (tab === 'operations') { loadMaintenanceStatus(); loadWorldResetStatus(); }
     if (tab === 'schedule') loadSchedules();
     if (tab === 'dashboard') { loadDashboard(); loadMaintenanceStatus(); }
     /* ログタブへ切替時、非表示中に溜まったキューを一括 flush する */
@@ -2060,9 +2069,11 @@ function fmtUptimeLong(sec) {
 /* ─── サービス制御 ──────────────────────────────────────────────── */
 function confirmSvcAction(action, label) {
   if (action === 'restart') {
-    document.getElementById('maintenance-action').value = 'restart';
-    navTo('operations');
-    toast('安全なメンテナンスから再起動条件を確認してください', 'info');
+    // 安全な再起動（ワールド保存 → 再起動 → 応答確認）をすぐに始める。予告や接続者の扱いを変えたいときは「サーバー操作」から
+    openModal('再起動確認', 'ワールドを保存してからサーバーを再起動しますか？ 接続中のプレイヤーがいるときは実行しません（予告付きで再起動したいときは「サーバー操作」の安全なメンテナンスを使ってください）。', async () => {
+      try { await api('POST', '/api/system/restart'); toast('再起動を開始しました', 'success'); loadMaintenanceStatus(); setTimeout(loadDashboard, 5000); }
+      catch(e) { toast('失敗: ' + e.message, 'error'); }
+    });
     return;
   }
   openModal(label + '確認', 'サーバーを' + label + 'しますか？', async () => {
@@ -3052,6 +3063,68 @@ async function doUnban() {
   catch(e) { toast('失敗: ' + e.message, 'error'); }
 }
 
+/* ─── ワールドリセット ───────────────────────────────────────────── */
+let worldResetTimer = null;
+let worldResetJobId = null;
+
+function renderWorldResetJob(job) {
+  const stateEl = document.getElementById('world-reset-state');
+  const detailEl = document.getElementById('world-reset-detail');
+  const busy = !!job && ['queued', 'running'].includes(job.state);
+  document.getElementById('world-reset-open').disabled = busy;
+  if (!job) { stateEl.className = 'status-tag idle'; stateEl.textContent = '待機中'; detailEl.textContent = '実行中のリセットはありません。'; return busy; }
+  stateEl.className = 'status-tag ' + (busy ? 'pending' : job.state);
+  stateEl.textContent = busy ? '実行中' : job.state === 'completed' ? '完了' : '失敗';
+  const lines = [job.message];
+  if (job.started_at) lines.push('開始: ' + new Date(job.started_at).toLocaleString('ja-JP'));
+  if (job.finished_at) lines.push('終了: ' + new Date(job.finished_at).toLocaleString('ja-JP'));
+  detailEl.textContent = lines.join('\n');
+  return busy;
+}
+
+/** 現在のジョブがワールドリセットなら表示する。実行中なら 2 秒ごとに見直す。 */
+async function loadWorldResetStatus() {
+  clearTimeout(worldResetTimer);
+  let job = null;
+  try { job = (await api('GET', '/api/backups/jobs/current')).job; } catch (e) { return; }
+  if (!job || job.action !== 'reset') { if (!worldResetJobId) renderWorldResetJob(null); return; }
+  const busy = renderWorldResetJob(job);
+  if (busy) { worldResetJobId = job.id; worldResetTimer = setTimeout(loadWorldResetStatus, 2000); return; }
+  if (worldResetJobId === job.id) {
+    // このページで見ていたリセットが終わった
+    worldResetJobId = null;
+    toast(job.message, job.state === 'completed' ? 'success' : 'error');
+    if (typeof loadFileTree === 'function') loadFileTree();
+    loadDashboard();
+  }
+}
+
+function openWorldReset() {
+  const input = document.getElementById('world-reset-confirm');
+  input.value = '';
+  document.getElementById('world-reset-submit').disabled = true;
+  document.getElementById('world-reset-modal').classList.remove('hidden');
+  input.focus();
+}
+
+async function submitWorldReset(event) {
+  event.preventDefault();
+  if (document.getElementById('world-reset-confirm').value.trim() !== 'リセット') return;
+  const submit = document.getElementById('world-reset-submit');
+  submit.disabled = true;
+  try {
+    const data = await api('POST', '/api/world/reset', { confirm: 'RESET' });
+    document.getElementById('world-reset-modal').classList.add('hidden');
+    worldResetJobId = data.job.id;
+    renderWorldResetJob(data.job);
+    toast('ワールドリセットを開始しました', 'info');
+    worldResetTimer = setTimeout(loadWorldResetStatus, 1000);
+  } catch (e) {
+    toast('失敗: ' + e.message, 'error');
+    submit.disabled = false;
+  }
+}
+
 /* ─── サーバー終了日時 ───────────────────────────────────────────── */
 function submitShutdownSchedule() {
   const dt = document.getElementById('shutdown-schedule-dt').value;
@@ -3176,7 +3249,7 @@ function renderMaintenanceStatus(job) {
   const activeStates = new Set(['checking', 'countdown', 'saving', 'restarting', 'updating', 'verifying']);
   document.getElementById('maintenance-start').disabled = activeStates.has(state);
   document.getElementById('maintenance-cancel').disabled = state !== 'countdown';
-  document.querySelectorAll('[data-svc="start"], [data-svc="stop"]').forEach(button => {
+  document.querySelectorAll('[data-svc]').forEach(button => {
     button.disabled = activeStates.has(state);
   });
   if (lastMaintenanceState && state !== lastMaintenanceState) {
@@ -3626,6 +3699,10 @@ document.getElementById('op-shutdown').addEventListener('click', confirmShutdown
 document.getElementById('op-stop').addEventListener('click', confirmStop);
 document.getElementById('shutdown-schedule-set').addEventListener('click', submitShutdownSchedule);
 document.getElementById('shutdown-schedule-clear').addEventListener('click', clearShutdownSchedule);
+document.getElementById('world-reset-open').addEventListener('click', openWorldReset);
+document.getElementById('world-reset-cancel').addEventListener('click', () => document.getElementById('world-reset-modal').classList.add('hidden'));
+document.getElementById('world-reset-form').addEventListener('submit', submitWorldReset);
+document.getElementById('world-reset-confirm').addEventListener('input', e => { document.getElementById('world-reset-submit').disabled = e.target.value.trim() !== 'リセット'; });
 document.getElementById('op-unban').addEventListener('click', doUnban);
 document.getElementById('discord-test-btn').addEventListener('click', doNotifyTest);
 
