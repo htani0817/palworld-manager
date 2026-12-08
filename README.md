@@ -34,6 +34,126 @@ manager 本体は Rust の 1 ファイル（musl の静的バイナリ）で、�
 > [!note] 対象外
 > 複数サーバーの一括管理、Mod の導入、プレイヤーの参加・退出の Discord 通知はありません。INI の変更はサーバーの再起動で反映します。
 
+## 画面
+
+機能ごとの画面です。ダッシュボードとスケジューラの実行ログは冒頭の画像を見てください。どの画像も、冒頭と同じく開発用の環境とモックで撮っています。座標マップのマップ画像はリポジトリに含めていないので（[座標マップのマップ画像](#座標マップのマップ画像)）、マップの背景は写っていません。
+
+<details>
+<summary>プレイヤー一覧</summary>
+
+接続中のプレイヤーの Lv、Ping、位置、建築物数。行ごとにキックとバンのボタンがある。
+
+![プレイヤー一覧。接続中の 3 人の Lv、Ping、位置、建築物数と、キック・バンのボタン](docs/images/players.png)
+
+</details>
+
+<details>
+<summary>ランキング</summary>
+
+累計プレイ時間、最高レベル、ログイン日数で並べ替えられる。CSV で書き出せる。
+
+![ランキング。プレイヤーごとの累計プレイ時間、最高レベル、ログイン日数](docs/images/ranking.png)
+
+</details>
+
+<details>
+<summary>ワールド状況</summary>
+
+`/game-data` から集計したプレイヤー、パル、NPC、PalBox、ギルドの数と、座標マップ。
+
+![ワールド状況。プレイヤー・パル・NPC・PalBox・ギルドの集計と座標マップ](docs/images/world.png)
+
+</details>
+
+<details>
+<summary>稼働履歴</summary>
+
+FPS、フレーム時間、接続人数、CPU、メモリ、回線の受信・送信量のグラフと、参加・退出のセッション履歴。
+
+![稼働履歴。FPS・フレーム時間・接続人数・CPU・メモリ・回線のグラフとセッション履歴](docs/images/history.png)
+
+</details>
+
+<details>
+<summary>コマンドパネル</summary>
+
+コマンドごとに、入力欄と実行ボタンが並ぶ。
+
+![コマンドパネル。/Info から /DoExit までのコマンドと、それぞれの入力欄・実行ボタン](docs/images/commands.png)
+
+</details>
+
+<details>
+<summary>設定ファイル</summary>
+
+`PalWorldSettings.ini` の専用画面。項目ごとに値を変えて保存する。
+
+![PalWorldSettings.ini の編集画面。項目ごとの入力欄](docs/images/ini.png)
+
+「比較」を押すと、保存済みの値と稼働中の値の差を一覧にする。再起動待ちの変更がここに出る。
+
+![保存済みの値と稼働中の値の比較。再起動待ちの変更の一覧](docs/images/ini-diff.png)
+
+ほかのファイルはエクスプローラーで開いて、テキストで編集する。
+
+![エクスプローラー。サイドバーのツリーでセーブデータのフォルダを開いたところ](docs/images/files.png)
+
+</details>
+
+<details>
+<summary>バックアップ</summary>
+
+作成、一覧、定期バックアップの設定。一覧から選ぶと説明と含まれるファイルが出て、停止中なら復元できる。
+
+![バックアップ。一覧、選んだバックアップの説明と含まれるファイル、定期バックアップの設定](docs/images/backups.png)
+
+</details>
+
+<details>
+<summary>サーバー操作（安全なメンテナンス・サーバー終了日時・ワールドリセット）</summary>
+
+安全な再起動と更新、サーバー終了日時、ワールドリセットに加え、アナウンス、ワールド保存、シャットダウン、強制停止、アンバン、Discord 通知のテストがまとまっている。
+
+![サーバー操作。安全なメンテナンス、サーバー終了日時、ワールドリセット、アナウンスなどのカード](docs/images/operations.png)
+
+</details>
+
+<details>
+<summary>スケジューラ</summary>
+
+毎日の再起動時刻、カレンダーからの単発予約、cron 式の登録。下に実行ログが出る。
+
+![スケジューラ。毎日の時刻・単発予約・cron 式の登録、登録済みのスケジュールと実行ログ](docs/images/schedule.png)
+
+</details>
+
+<details>
+<summary>リアルタイムログ</summary>
+
+journalctl のログを WebSocket で流す。
+
+![リアルタイムログ。サーバーの起動、プレイヤーの参加、ワールド保存などのログが流れている](docs/images/logs.png)
+
+</details>
+
+<details>
+<summary>設定</summary>
+
+Palworld 本体の導入・更新、環境とタイムゾーン、起動オプション、Discord の Webhook、ポートと AdminPassword、管理画面のパスワード。
+
+![設定画面。Palworld 本体、基本設定、Discord 通知、ポートと AdminPassword、管理画面のパスワード](docs/images/settings.png)
+
+</details>
+
+<details>
+<summary>スマホ表示</summary>
+
+幅 700px 以下ではメニューがドロワーになる。
+
+![スマホ幅で開いたダッシュボード。上部に起動・再起動・停止のボタン、その下に稼働状況・プレイヤー数・CPU・メモリ・ディスク・回線](docs/images/mobile.png)
+
+</details>
+
 ## しくみ
 
 ```
