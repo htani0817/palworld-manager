@@ -422,7 +422,20 @@ a.nav-item { text-decoration: none; }
 .m-unit { font-size: 12px; color: var(--faint); }
 
 /* ── KPI カード（ダッシュボード最上段） ────────────────────────── */
-.kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.kpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+/* 回線カードは受信・送信の 2 行。他のカードより値を小さくして 1 枚に収める */
+.kpi-net-values { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi-net-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.kpi-net-line .kpi-value { font-size: 18px !important; font-weight: 500; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; }
+.kpi-net-dir { font-size: 12px; font-weight: 700; width: 12px; flex-shrink: 0; }
+.kpi-net-dir.rx { color: var(--chart-1); }
+.kpi-net-dir.tx { color: var(--chart-2); }
+.kpi-net .sparkline .spark-line { stroke: var(--chart-2); }
+.kpi-net .sparkline .spark-area { fill: color-mix(in srgb, var(--chart-2) 14%, transparent); }
+.kpi-net .sparkline .spark-dot { fill: var(--chart-2); }
+/* 6 列で狭いときは数値を優先し、回線カードの小グラフを隠す */
+.kpi-net { container-type: inline-size; }
+@container (max-width: 210px) { .kpi-net .sparkline { display: none; } }
 .kpi-card { margin-bottom: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .kpi-label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .kpi-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -639,6 +652,32 @@ textarea.input { resize: vertical; }
 .s-status.running { background: var(--warn); color: #fff; }
 .s-cron { font-family: var(--mono); font-size: 12px; color: var(--accent); }
 .s-next { font-size: 12px; color: var(--ok); font-family: var(--mono); }
+.s-last { font-size: 12px; color: var(--muted); }
+.s-last.failed, .s-last.missed { color: var(--err); }
+
+/* 再起動スケジュールの実行ログ */
+.slog-list { display: flex; flex-direction: column; }
+.slog-row {
+  display: grid; grid-template-columns: 84px 150px minmax(0, 1fr); gap: 4px 12px; align-items: baseline;
+  padding: 8px 2px; border-top: 1px solid var(--divider); font-size: 13px;
+}
+.slog-row:first-child { border-top: 0; }
+.slog-badge { justify-self: start; font-size: 11px; font-weight: 700; padding: 0 8px; line-height: 20px; border-radius: var(--r-sm); white-space: nowrap; }
+.slog-badge.completed { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.slog-badge.running { background: var(--warn); color: #fff; }
+.slog-badge.failed { background: var(--err); color: #fff; }
+.slog-badge.missed { background: color-mix(in srgb, var(--err) 16%, transparent); color: var(--err); }
+.slog-badge.skipped, .slog-badge.cancelled { background: color-mix(in srgb, var(--faint) 22%, transparent); color: var(--muted); }
+.slog-time { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.slog-body { min-width: 0; }
+.slog-label { font-weight: 600; }
+.slog-msg { color: var(--muted); margin-left: 8px; }
+.slog-row.failed .slog-msg, .slog-row.missed .slog-msg { color: var(--err); }
+.slog-meta { display: block; font-size: 11.5px; color: var(--faint); font-family: var(--mono); margin-top: 2px; }
+@media (max-width: 700px) {
+  .slog-row { grid-template-columns: auto minmax(0, 1fr); }
+  .slog-body { grid-column: 1 / -1; }
+}
 .divider { border: none; border-top: 1px solid var(--divider); margin: 20px 0; }
 
 /* ── ログ（ターミナルは常時ダーク） ─────────────────────────────── */
@@ -937,7 +976,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
-<link rel="stylesheet" href="/ui/workspace.css?v=3.0.2">
+<link rel="stylesheet" href="/ui/workspace.css?v=3.1.0">
 </head>
 <body>
 
@@ -1103,11 +1142,23 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
             </div>
             <div class="kpi-sub" id="kpi-disk-sub">–</div>
           </div>
+          <div class="card kpi-card kpi-net">
+            <div class="kpi-label">回線（受信 / 送信）</div>
+            <div class="kpi-main">
+              <div class="kpi-net-values">
+                <div class="kpi-net-line"><span class="kpi-net-dir rx" aria-label="受信（下り）">↓</span><span class="kpi-value" id="kpi-net-rx">–</span></div>
+                <div class="kpi-net-line"><span class="kpi-net-dir tx" aria-label="送信（上り）">↑</span><span class="kpi-value" id="kpi-net-tx">–</span></div>
+              </div>
+              <svg class="sparkline" id="spark-net" viewBox="0 0 120 40" preserveAspectRatio="none" role="img" aria-label="送信量の推移"></svg>
+            </div>
+            <div class="kpi-sub" id="kpi-net-sub">–</div>
+          </div>
         </div>
 
         <div class="workspace-charts">
           <div class="card"><div class="card-head"><span class="card-title">CPU 推移</span><span class="chart-key coral">ホスト全体</span></div><svg id="workspace-cpu-chart" class="history-chart" viewBox="0 0 600 190" role="img" aria-label="CPU使用率の履歴"></svg></div>
           <div class="card"><div class="card-head"><span class="card-title">メモリ推移</span><span class="chart-key">ホスト全体</span></div><svg id="workspace-memory-chart" class="history-chart" viewBox="0 0 600 190" role="img" aria-label="メモリ使用率の履歴"></svg></div>
+          <div class="card workspace-chart-wide"><div class="card-head"><span class="card-title">回線推移（Mbps）</span><span><span class="chart-key">受信 ↓</span>　<span class="chart-key coral">送信 ↑</span></span></div><svg id="workspace-net-chart" class="history-chart" viewBox="0 0 600 190" data-wide="1" role="img" aria-label="回線の受信・送信量の履歴"></svg></div>
         </div>
         <!-- 行2: 推移グラフ + サーバー情報 -->
         <div class="dash-2col">
@@ -1211,6 +1262,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
               <div class="info-item"><div class="ik">CPU</div><div class="iv" id="host-cpu">–</div></div>
               <div class="info-item"><div class="ik">メモリ</div><div class="iv" id="host-memory">–</div></div>
               <div class="info-item"><div class="ik">ディスク</div><div class="iv" id="host-disk">–</div></div>
+              <div class="info-item" style="grid-column:1 / -1;"><div class="ik">NIC（受信 ↓ / 送信 ↑）</div><div class="iv num" id="host-nic">–</div></div>
             </div>
           </div>
           <div class="card" style="margin-bottom:0;">
@@ -1363,6 +1415,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
             <div class="chart-box"><div class="chart-title">フレーム時間</div><svg class="history-chart" id="chart-frametime" viewBox="0 0 600 190" role="img" aria-label="フレーム時間履歴"></svg></div>
             <div class="chart-box"><div class="chart-title">接続プレイヤー数</div><svg class="history-chart" id="chart-players" viewBox="0 0 600 190" role="img" aria-label="プレイヤー数履歴"></svg></div>
             <div class="chart-box"><div class="chart-title">システムCPU・メモリ</div><svg class="history-chart" id="chart-system" viewBox="0 0 600 190" role="img" aria-label="CPUとメモリ使用率履歴"></svg></div>
+            <div class="chart-box" style="grid-column:1 / -1;"><div class="chart-title">回線（受信・送信 Mbps）</div><svg class="history-chart" id="chart-net" viewBox="0 0 600 190" data-wide="1" role="img" aria-label="回線の受信・送信量履歴"></svg></div>
           </div>
         </div>
         <div class="card">
@@ -1580,6 +1633,15 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <div class="card">
           <div class="card-title">登録済みスケジュール</div>
           <div id="schedule-list"><p class="note">読み込み中...</p></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">実行ログ</span>
+            <span class="note" id="schedule-log-summary"></span>
+          </div>
+          <p class="note" style="margin:0 0 8px;">自動再起動を 1 回実行するたびに 1 行残ります（新しい順・最大 200 件）。実行中は予告・保存・再起動のどの段階かを表示します。</p>
+          <div id="schedule-log"><p class="note">読み込み中...</p></div>
         </div>
       </div>
 
@@ -1934,6 +1996,8 @@ function startRefresh() {
     else if (tab === 'world' && (Date.now() - lastWorldAt) >= WORLD_REFRESH_MS) loadWorld();
     else if (tab === 'history' && (Date.now() - lastHistoryAt) >= HISTORY_REFRESH_MS) loadHistory();
     else if (tab === 'operations') { loadMaintenanceStatus(); loadShutdownScheduleCard(); }
+    /* 再起動スケジュール画面は 5 秒ごとに一覧と実行ログを読み直す（実行中の段階を追うため） */
+    else if (tab === 'schedule' && (Date.now() - lastScheduleAt) >= 5000) loadSchedules(true);
     if (tab !== 'dashboard' && Date.now() - workspaceStatusAt > 5000) loadDashboard();
     if (tab !== 'operations' && (Date.now() - lastMaintenanceAt) >= MAINTENANCE_REFRESH_MS) {
       loadMaintenanceStatus();
@@ -2021,6 +2085,7 @@ async function loadDashboard() {
         (s.mem_used_gb != null ? s.mem_used_gb + 'GB / ' + s.mem_total_gb + 'GB' : '–') + staleTag);
       setKpiPercent('disk', s.disk_percent,
         (s.disk_used_gb != null ? s.disk_used_gb + 'GB / ' + s.disk_total_gb + 'GB' : '–') + staleTag);
+      setNetKpi(s, staleTag);
       setText('sys-cpu', s.cpu_percent != null ? s.cpu_percent.toFixed(1) + ' %' : '計測中');
       setText('sys-mem', s.mem_percent != null ? s.mem_percent.toFixed(1) + ' %' : null);
       if (p.running) {
@@ -2048,6 +2113,58 @@ function setText(id, v) { document.getElementById(id).textContent = (v === null 
 function setKpiPercent(key, pct, sub) {
   setText('kpi-' + key + '-value', pct != null ? pct.toFixed(1) + '%' : '–');
   setText('kpi-' + key + '-sub', sub);
+}
+
+/* 回線速度（bit/s）を読みやすい単位にする。null は計測前。 */
+function formatBps(bps) {
+  if (bps == null || !Number.isFinite(Number(bps))) return null;
+  const v = Number(bps);
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + ' Gbps';
+  if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + ' Mbps';
+  if (v >= 1e3) return (v / 1e3).toFixed(0) + ' kbps';
+  return v.toFixed(0) + ' bps';
+}
+
+/* 回線 KPI（受信=下り / 送信=上り）とホスト情報の NIC 欄を描く。
+   s が null のときは「取得できません」に戻す。 */
+function setNetKpi(s, staleTag = '') {
+  if (!s) {
+    setText('kpi-net-rx', null);
+    setText('kpi-net-tx', null);
+    setText('kpi-net-sub', '取得できません');
+    return;
+  }
+  const nics = Array.isArray(s.net_interfaces) ? s.net_interfaces : [];
+  const names = nics.map(n => n.name).filter(Boolean);
+  setText('kpi-net-rx', formatBps(s.net_rx_bps));
+  setText('kpi-net-tx', formatBps(s.net_tx_bps));
+  setText('kpi-net-sub', (s.net_rx_bps == null ? '計測中' : (names.length ? names.join(', ') : 'NIC 不明')) + staleTag);
+  const hostNic = document.getElementById('host-nic');
+  if (hostNic) {
+    hostNic.textContent = nics.length
+      ? nics.map(n => n.name + '  ↓ ' + (formatBps(n.rx_bps) || '–') + ' / ↑ ' + (formatBps(n.tx_bps) || '–')).join('　')
+      : (s.net_rx_bps == null ? '計測中' : '–');
+  }
+}
+
+/* 履歴の bit/s 列を Mbps に直した列を足す（グラフ用）。元の行は書き換えない。 */
+function withNetMbps(rows) {
+  return (rows || []).map(row => {
+    const rx = metricValue(row, ['system_net_rx_bps', 'net_rx_bps']);
+    const tx = metricValue(row, ['system_net_tx_bps', 'net_tx_bps']);
+    return Object.assign({}, row, {
+      net_rx_mbps: rx === null ? null : rx / 1e6,
+      net_tx_mbps: tx === null ? null : tx / 1e6,
+    });
+  });
+}
+
+/* 回線グラフの系列定義（受信・送信の 2 本）。 */
+function netChartSeries() {
+  return [
+    { keys: ['net_rx_mbps'], color: themeColor('--chart-1', '#16a34a'), label: '受信 ↓ Mbps', digits: 2 },
+    { keys: ['net_tx_mbps'], color: themeColor('--chart-2', '#b45309'), label: '送信 ↑ Mbps', digits: 2 },
+  ];
 }
 
 function fmtUptime(sec) {
@@ -2609,6 +2726,7 @@ function renderHistoryCharts(rows) {
     { keys: ['system_cpu_percent', 'cpu_percent', 'system_cpu'], color: themeColor('--chart-1', '#16a34a'), label: 'CPU', digits: 1 },
     { keys: ['system_memory_percent', 'system_mem_percent', 'mem_percent', 'system_memory'], color: themeColor('--chart-4', '#dc2626'), label: 'メモリ', digits: 1 },
   ], { floor: 0, ceiling: 100 });
+  renderLineChart('chart-net', withNetMbps(rows), netChartSeries(), { floor: 0 });
 }
 
 /* テーマ切替時に、実値で焼き込んだ系列色を描き直す。
@@ -2662,6 +2780,7 @@ function renderDashboardCharts(rows) {
   renderSparkline('spark-cpu', rows, ['system_cpu_percent', 'cpu_percent', 'system_cpu'], { floor: 0, ceiling: 100 });
   renderSparkline('spark-mem', rows, ['system_memory_percent', 'system_mem_percent', 'mem_percent', 'system_memory'], { floor: 0, ceiling: 100 });
   renderSparkline('spark-disk', rows, ['system_disk_percent', 'disk_percent', 'system_disk'], { floor: 0, ceiling: 100 });
+  renderSparkline('spark-net', withNetMbps(rows), ['net_tx_mbps'], { floor: 0 });
 }
 
 /* 履歴 API は重いので、1秒ポーリングとは別に長い間隔で取得する。 */
@@ -2689,7 +2808,11 @@ function renderLineChart(id, rows, series, options = {}) {
   const svg = document.getElementById(id);
   clear(svg);
   chartHoverData[id] = null;
-  const width = 600, height = 190, left = 42, right = 12, top = 12, bottom = 28;
+  // 横に広いグラフ（data-wide）は、広く表示されているときだけ viewBox を倍幅にする。
+  // 600 のままだと縦横比を保って拡大され、目盛りや凡例の文字まで大きくなるため
+  const width = svg.dataset.wide && svg.clientWidth > 760 ? 1200 : 600;
+  if (svg.dataset.wide) svg.setAttribute('viewBox', `0 0 ${width} 190`);
+  const height = 190, left = 42, right = 12, top = 12, bottom = 28;
   const plotW = width - left - right, plotH = height - top - bottom;
   const usableRows = (rows || []).filter(row => series.some(s => metricValue(row, s.keys) !== null));
   if (!usableRows.length) {
@@ -3340,8 +3463,75 @@ async function addCronSchedule() {
   } catch(e) { toast('失敗: ' + e.message, 'error'); }
 }
 
-async function loadSchedules() {
+/* 実行ログの結果ラベル（schedule.rs の LogEntry.result と対応） */
+const SCHEDULE_RESULT_LABEL = {
+  running: '実行中', completed: '成功', cancelled: '取り消し',
+  skipped: 'スキップ', failed: '失敗', missed: '時刻超過',
+};
+
+/* 「12/9 0:00:00」のような短い日時。年が今年なら省く。 */
+function fmtShortDateTime(iso) {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  const opts = { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleString('ja-JP', opts);
+}
+
+/* 開始〜終了の所要時間（「5分12秒」など）。 */
+function fmtDuration(fromIso, toIso) {
+  const ms = new Date(toIso) - new Date(fromIso);
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const sec = Math.round(ms / 1000);
+  if (sec < 60) return sec + '秒';
+  return Math.floor(sec / 60) + '分' + (sec % 60) + '秒';
+}
+
+let lastScheduleAt = 0;
+async function loadScheduleLog(quiet = false) {
+  const box = document.getElementById('schedule-log');
+  try {
+    const rows = await api('GET', '/api/schedule/log');
+    clear(box);
+    const summary = document.getElementById('schedule-log-summary');
+    if (!Array.isArray(rows) || !rows.length) {
+      summary.textContent = '';
+      box.append(el('p', { class: 'note', text: 'まだ実行されていません。次回の実行時刻になると、ここに結果が残ります。' }));
+      return;
+    }
+    const ok = rows.filter(r => r.result === 'completed').length;
+    const ng = rows.filter(r => r.result === 'failed' || r.result === 'missed').length;
+    summary.textContent = rows.length + ' 件（成功 ' + ok + '・失敗 ' + ng + '）';
+    const list = el('div', { class: 'slog-list' });
+    for (const r of rows) {
+      const result = String(r.result || '');
+      const meta = [];
+      if (r.scheduled_at) meta.push('予定 ' + fmtShortDateTime(r.scheduled_at));
+      if (r.finished_at && r.started_at && r.finished_at !== r.started_at) {
+        const dur = fmtDuration(r.started_at, r.finished_at);
+        meta.push('終了 ' + fmtShortDateTime(r.finished_at) + (dur ? '（' + dur + '）' : ''));
+      }
+      list.append(el('div', { class: 'slog-row ' + result }, [
+        el('span', { class: 'slog-badge ' + result, text: SCHEDULE_RESULT_LABEL[result] || result }),
+        el('span', { class: 'slog-time', text: fmtShortDateTime(r.started_at) }),
+        el('div', { class: 'slog-body' }, [
+          el('span', { class: 'slog-label', text: String(r.label ?? '') }),
+          el('span', { class: 'slog-msg', text: String(r.message ?? '') }),
+          el('span', { class: 'slog-meta', text: meta.join('　') }),
+        ]),
+      ]));
+    }
+    box.append(list);
+  } catch (e) {
+    if (!quiet) toast('実行ログ取得失敗: ' + e.message, 'error');
+  }
+}
+
+async function loadSchedules(quiet = false) {
   const listEl = document.getElementById('schedule-list');
+  lastScheduleAt = Date.now();
+  loadScheduleLog(quiet);
   try {
     const list = await api('GET', '/api/schedule/');
     clear(listEl);
@@ -3360,11 +3550,15 @@ async function loadSchedules() {
         : String(s.cron ?? '');
       children.push(el('span', { class: 's-cron', text: detailText }));
       children.push(el('span', { class: 's-next', text: s.next_run ? '次回 ' + new Date(s.next_run).toLocaleString('ja-JP') : '–' }));
+      if (s.last_run && s.last_result) {
+        children.push(el('span', { class: 's-last ' + s.last_result,
+          text: '前回 ' + fmtShortDateTime(s.last_run) + ' ' + (SCHEDULE_RESULT_LABEL[s.last_result] || s.last_result) }));
+      }
       if (s.last_error) children.push(el('span', { class: 'note', text: s.last_error, style: 'flex-basis:100%;color:var(--err)' }));
       children.push(el('button', { class: 'btn btn-err btn-sm', text: '削除', on: { click: () => deleteSchedule(s.id) } }));
       listEl.append(el('div', { class: 'schedule-item' }, children));
     }
-  } catch(e) { toast('スケジュール取得失敗: ' + e.message, 'error'); }
+  } catch(e) { if (!quiet) toast('スケジュール取得失敗: ' + e.message, 'error'); }
 }
 function deleteSchedule(id) {
   openModal('削除確認', 'このスケジュールを削除しますか？（予告カウントダウン中なら再起動を中止します）', async () => {
@@ -3821,6 +4015,6 @@ async function bootApp() {
 }
 document.addEventListener('DOMContentLoaded', bootApp);
 </script>
-<script src="/ui/workspace.js?v=3.0.2"></script>
+<script src="/ui/workspace.js?v=3.1.0"></script>
 </body>
 </html>

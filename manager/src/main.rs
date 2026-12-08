@@ -270,6 +270,7 @@ fn build_router(app: App, www: Option<PathBuf>) -> Router {
         .route("/api/ini/settings", get(ini::get_settings).patch(ini::patch_settings))
         // 予約
         .route("/api/schedule/", get(schedule::list).post(schedule::create))
+        .route("/api/schedule/log", get(schedule::log))
         .route("/api/schedule/{id}", axum::routing::delete(schedule::delete))
         .route(
             "/api/shutdown-schedule/",

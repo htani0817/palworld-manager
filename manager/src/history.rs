@@ -27,7 +27,7 @@ const PURGE_INTERVAL_SECONDS: f64 = 60.0 * 60.0;
 pub const MAX_QUERY_LIMIT: usize = 2000;
 
 /// メトリクスの列（ファイルの配列の並び順。先頭は sampled_at）
-const METRIC_COLUMNS: [&str; 18] = [
+const METRIC_COLUMNS: [&str; NCOLS] = [
     "game_available",
     "system_available",
     "server_fps",
@@ -46,7 +46,12 @@ const METRIC_COLUMNS: [&str; 18] = [
     "system_disk_total_gb",
     "palworld_cpu_percent",
     "palworld_memory_mb",
+    // 回線の受信（下り）・送信（上り）bit/s。古いファイルの行には無く、読むと None になる
+    "system_net_rx_bps",
+    "system_net_tx_bps",
 ];
+/// 列の数
+const NCOLS: usize = 20;
 /// 整数として返す列
 const INT_COLUMNS: [&str; 5] = ["current_players", "max_players", "basecamp_count", "game_days", "game_available"];
 
@@ -123,7 +128,7 @@ fn date_of(ts: f64) -> NaiveDate {
 /// 1 サンプル（ファイルの 1 行）
 struct Row {
     at: f64,
-    values: [Option<f64>; 18],
+    values: [Option<f64>; NCOLS],
 }
 
 impl Row {
@@ -134,8 +139,8 @@ impl Row {
     fn parse(line: &str) -> Option<Row> {
         let arr: Vec<Value> = serde_json::from_str(line).ok()?;
         let at = arr.first().and_then(|v| v.as_f64()).filter(|v| v.is_finite())?;
-        let mut values = [None; 18];
-        for (i, v) in arr.iter().skip(1).take(18).enumerate() {
+        let mut values = [None; NCOLS];
+        for (i, v) in arr.iter().skip(1).take(NCOLS).enumerate() {
             values[i] = v.as_f64().filter(|v| v.is_finite() && *v >= 0.0);
         }
         Some(Row { at, values })
@@ -207,6 +212,8 @@ impl Store {
             json!(f(&s["disk_total_gb"])),
             json!(f(&p["cpu_percent"])),
             json!(f(&p["mem_mb"])),
+            json!(f(&s["net_rx_bps"])),
+            json!(f(&s["net_tx_bps"])),
         ];
         std::fs::create_dir_all(&self.dir)?;
         let mut file = std::fs::OpenOptions::new().create(true).append(true).open(day_file(&self.dir, date_of(at)))?;

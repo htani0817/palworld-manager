@@ -259,6 +259,7 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .chart-key { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .chart-key::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--chart-1); }
 .chart-key.coral::before { background: var(--chart-2); }
+.workspace-charts .workspace-chart-wide { grid-column: 1 / -1; }
 .dash-2col, .dash-2col-wide { gap: 14px; margin-bottom: 14px; }
 .info-grid { gap: 14px; }
 .info-item .ik { font-size: 11px; color: var(--faint); }
@@ -429,6 +430,8 @@ tbody tr:hover { background: var(--panel-2); }
   .kpi-row .kpi-card:first-child .kpi-label, .kpi-row .kpi-card:first-child .kpi-sub { margin: 0; }
   .kpi-row .kpi-card:first-child .kpi-value { font-size: 18px; font-weight: 500; }
   .kpi-row .kpi-card:first-child .kpi-sub { margin-left: auto; }
+  /* 6 枚目（回線）は 2 列の端数になるので全幅にする */
+  .kpi-row .kpi-card.kpi-net { grid-column: 1 / -1; min-height: 0; }
   .kpi-card { padding: 14px 16px; min-height: 116px; }
   .kpi-value { font-size: 30px; }
   .sparkline { width: 48px; }

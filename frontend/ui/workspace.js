@@ -93,6 +93,7 @@ function updateWorkspaceStatus({info, sys, svc}) {
   if (!svc) { wsNode('svc-label').textContent = '状態不明'; wsNode('svc-dot').className = 'dot dot-idle'; }
   if (!sys) {
     for (const key of ['cpu', 'mem', 'disk']) setKpiPercent(key, null, '取得できません');
+    if (typeof setNetKpi === 'function') setNetKpi(null);
   }
   if (info) {
     wsNode('workspace-server-name').textContent = info.servername || 'Palworld Server';
@@ -106,6 +107,7 @@ function updateWorkspaceStatus({info, sys, svc}) {
 function renderWorkspaceCharts(rows) {
   renderLineChart('workspace-cpu-chart', rows, [{keys: ['system_cpu_percent', 'cpu_percent'], color: themeColor('--chart-2', '#ef947f'), label: 'CPU %', digits: 1}], {floor: 0, ceiling: 100});
   renderLineChart('workspace-memory-chart', rows, [{keys: ['system_memory_percent', 'system_mem_percent', 'mem_percent'], color: themeColor('--chart-1', '#52cf8a'), label: 'メモリ %', digits: 1}], {floor: 0, ceiling: 100});
+  if (typeof withNetMbps === 'function') renderLineChart('workspace-net-chart', withNetMbps(rows), netChartSeries(), {floor: 0});
 }
 
 function formatBytes(value) {

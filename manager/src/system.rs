@@ -57,10 +57,47 @@ fn host_info() -> Value {
     })
 }
 
+/// /proc/net/dev の 1 行分（受信・送信の累計バイト数）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct NetCounter {
+    pub name: String,
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+}
+
+/// /proc/net/dev の本文を読む。先頭 2 行は見出し。
+pub fn parse_net_dev(text: &str) -> Vec<NetCounter> {
+    text.lines()
+        .skip(2)
+        .filter_map(|line| {
+            let (name, rest) = line.split_once(':')?;
+            let f: Vec<u64> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+            // 受信は 1 列目、送信は 9 列目がバイト数
+            Some(NetCounter { name: name.trim().to_string(), rx_bytes: *f.first()?, tx_bytes: *f.get(8)? })
+        })
+        .collect()
+}
+
+/// 集計する NIC を選ぶ。物理 NIC（/sys/class/net/<名前>/device があるもの）を優先し、
+/// 1 つも無ければ（コンテナなど）lo 以外をすべて使う。
+pub fn pick_interfaces(all: &[NetCounter], is_physical: impl Fn(&str) -> bool) -> Vec<NetCounter> {
+    let phys: Vec<NetCounter> = all.iter().filter(|c| is_physical(&c.name)).cloned().collect();
+    if !phys.is_empty() {
+        return phys;
+    }
+    all.iter().filter(|c| c.name != "lo").cloned().collect()
+}
+
+fn is_physical_nic(name: &str) -> bool {
+    std::path::Path::new("/sys/class/net").join(name).join("device").exists()
+}
+
 /// 前回値との差分で CPU 使用率を出すための状態（サンプラーだけが持つ）。
 pub struct Sampler {
     host: Value,
     prev_cpu: Option<(u64, u64)>,
+    /// 前回の NIC 累計値と測った時刻
+    prev_net: Option<(Vec<NetCounter>, Instant)>,
     pal_pid: Option<u32>,
     prev_pal: Option<(u32, u64, Instant)>,
     clk_tck: f64,
@@ -76,6 +113,7 @@ impl Sampler {
         Self {
             host: host_info(),
             prev_cpu: None,
+            prev_net: None,
             pal_pid: None,
             prev_pal: None,
             clk_tck: if clk > 0.0 { clk } else { 100.0 },
@@ -181,9 +219,42 @@ impl Sampler {
         self.pal_pid
     }
 
+    /// NIC ごとの受信・送信速度（bit/s）と、その合計。前回値が無ければ速度は None。
+    fn net_rates(&mut self, now: Instant) -> (Option<f64>, Option<f64>, Vec<Value>) {
+        let Ok(text) = std::fs::read_to_string("/proc/net/dev") else {
+            return (None, None, Vec::new());
+        };
+        let cur = pick_interfaces(&parse_net_dev(&text), is_physical_nic);
+        let prev = self.prev_net.replace((cur.clone(), now));
+        let Some((prev, at)) = prev else {
+            let list = cur.iter().map(|c| json!({ "name": c.name, "rx_bps": null, "tx_bps": null })).collect();
+            return (None, None, list);
+        };
+        let secs = now.duration_since(at).as_secs_f64();
+        if secs <= 0.0 {
+            return (None, None, Vec::new());
+        }
+        let (mut rx_sum, mut tx_sum) = (0.0, 0.0);
+        let mut list = Vec::new();
+        for c in &cur {
+            // 前回に無かった NIC や、カウンタが戻った（再作成された）NIC は今回の合計に入れない
+            let Some(p) = prev.iter().find(|p| p.name == c.name) else { continue };
+            if c.rx_bytes < p.rx_bytes || c.tx_bytes < p.tx_bytes {
+                continue;
+            }
+            let rx = (c.rx_bytes - p.rx_bytes) as f64 * 8.0 / secs;
+            let tx = (c.tx_bytes - p.tx_bytes) as f64 * 8.0 / secs;
+            rx_sum += rx;
+            tx_sum += tx;
+            list.push(json!({ "name": c.name, "rx_bps": rx.round(), "tx_bps": tx.round() }));
+        }
+        (Some(rx_sum.round()), Some(tx_sum.round()), list)
+    }
+
     /// 1 回分を測る。warming は前回値が無く CPU 使用率を出せないとき。
     pub fn sample(&mut self) -> Value {
         let now = Instant::now();
+        let (net_rx, net_tx, net_ifaces) = self.net_rates(now);
         let cpu_now = Self::read_cpu_times();
         let cpu_percent = match (self.prev_cpu, cpu_now) {
             (Some((pt, pi)), Some((t, i))) if t > pt => {
@@ -243,6 +314,10 @@ impl Sampler {
                 "disk_total_gb": round1(disk_total / gb),
                 "disk_used_gb": round1(disk_used / gb),
                 "disk_percent": round1(disk_pct),
+                // 回線の受信（下り）・送信（上り）。単位は bit/s
+                "net_rx_bps": net_rx,
+                "net_tx_bps": net_tx,
+                "net_interfaces": net_ifaces,
             },
             "palworld": pal,
             "warming": warming,
@@ -360,4 +435,33 @@ pub async fn notify_test(State(app): State<App>) -> ApiResult {
     }
     app.discord_send_test().await.map_err(|e| ApiError::new(502, e))?;
     Ok(Json(json!({ "result": "ok" })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NET_DEV: &str = "Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:  1000      10    0    0    0     0          0         0     1000      10    0    0    0     0       0          0
+  ens18: 5000000   4000    0    0    0     0          0         0  2000000   3000    0    0    0     0       0          0
+docker0:   300       3    0    0    0     0          0         0      400       4    0    0    0     0       0          0
+";
+
+    #[test]
+    fn parses_net_dev() {
+        let v = parse_net_dev(NET_DEV);
+        assert_eq!(v.len(), 3);
+        assert_eq!(v[1], NetCounter { name: "ens18".into(), rx_bytes: 5_000_000, tx_bytes: 2_000_000 });
+    }
+
+    #[test]
+    fn picks_physical_first_then_non_loopback() {
+        let v = parse_net_dev(NET_DEV);
+        let phys = pick_interfaces(&v, |n| n == "ens18");
+        assert_eq!(phys.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["ens18"]);
+        // 物理 NIC が見つからない（コンテナなど）ときは lo 以外すべて
+        let all = pick_interfaces(&v, |_| false);
+        assert_eq!(all.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["ens18", "docker0"]);
+    }
 }
