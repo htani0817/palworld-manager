@@ -976,7 +976,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
-<link rel="stylesheet" href="/ui/workspace.css?v=3.1.0">
+<link rel="stylesheet" href="/ui/workspace.css?v=3.1.1">
 </head>
 <body>
 
@@ -1554,6 +1554,18 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
             <div class="maintenance-detail" id="world-reset-detail">実行中のリセットはありません。</div>
           </div>
         </div>
+        <div class="card">
+          <div class="card-title">収集データのリセット</div>
+          <p class="note" style="margin-bottom:12px;">Manager が集めた記録を空にして、今から数え直します。消す前のファイルは Manager のデータフォルダの reset-archive/ に退避します（新しい方から3回分を残します）。ワールド、サーバー設定、バックアップ、登録済みのスケジュールは変わりません。</p>
+          <div class="maintenance-grid">
+            <label class="check-label full"><input type="checkbox" class="data-reset-target" value="ranking" checked> ランキング（累計プレイ時間・最高レベル・ログイン日数）</label>
+            <label class="check-label full"><input type="checkbox" class="data-reset-target" value="history" checked> 稼働履歴（サーバー推移・プレイヤーセッション・ダッシュボードの推移グラフ）</label>
+            <label class="check-label full"><input type="checkbox" class="data-reset-target" value="schedule_log" checked> 再起動スケジュールの実行ログ</label>
+          </div>
+          <div class="maintenance-actions">
+            <button class="btn btn-err btn-sm" id="data-reset-open" type="button">選んだデータをリセット</button>
+          </div>
+        </div>
         <div class="ops-grid">
           <div class="op-card">
             <div class="op-name">アナウンス</div>
@@ -1701,6 +1713,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   </div>
 </div>
 
+<div class="overlay hidden" id="data-reset-modal"><form class="modal" id="data-reset-form" role="dialog" aria-modal="true" aria-labelledby="data-reset-title"><h3 id="data-reset-title">収集データをリセット</h3><p class="note" id="data-reset-summary"></p><label class="field">確認のため「リセット」と入力してください<input class="input input-full" id="data-reset-confirm" autocomplete="off" required></label><div class="modal-actions"><button type="button" class="btn btn-ghost" id="data-reset-cancel">キャンセル</button><button type="submit" class="btn btn-err" id="data-reset-submit" disabled>リセットする</button></div></form></div>
 <div class="overlay hidden" id="world-reset-modal"><form class="modal" id="world-reset-form" role="dialog" aria-modal="true" aria-labelledby="world-reset-title"><h3 id="world-reset-title">ワールドをリセット</h3><p class="note">今のワールドを削除して、新しいワールドで始め直します。接続中のプレイヤーは切断されます。削除前のワールドはバックアップ一覧に「ワールドリセット前の自動退避」として残ります。</p><label class="field">確認のため「リセット」と入力してください<input class="input input-full" id="world-reset-confirm" autocomplete="off" required></label><div class="modal-actions"><button type="button" class="btn btn-ghost" id="world-reset-cancel">キャンセル</button><button type="submit" class="btn btn-err" id="world-reset-submit" disabled>リセットする</button></div></form></div>
 <div class="overlay hidden" id="backup-modal"><form class="modal" id="backup-form" role="dialog" aria-modal="true" aria-labelledby="backup-title"><h3 id="backup-title">バックアップを作成</h3><label class="field">名前<input class="input input-full" id="backup-label" required maxlength="80" placeholder="例：アップデート前"></label><label class="field">説明<textarea class="input input-full" id="backup-description" maxlength="500" rows="2" placeholder="このバックアップについて"></textarea></label><label class="field">対象<select class="input input-full" id="backup-scope"><option value="all">設定＋セーブデータ</option><option value="saves">セーブデータのみ</option><option value="config">設定ファイルのみ</option><option value="custom">ファイル・フォルダを指定</option></select></label><label class="field hidden" id="backup-paths-field">相対パス（1行に1件）<textarea class="input input-full" id="backup-paths" rows="3" placeholder="saves/0/ワールドID&#10;config/Engine.ini"></textarea></label><p class="note">稼働中はワールド保存後にコピーします。時点をそろえたバックアップはサーバー停止中に作成してください。</p><div class="modal-actions"><button type="button" class="btn btn-ghost" id="backup-cancel">キャンセル</button><button type="submit" class="btn btn-primary" id="backup-submit">作成する</button></div></form></div>
 <div id="toast-wrap" role="status" aria-live="polite"></div>
@@ -3248,6 +3261,49 @@ async function submitWorldReset(event) {
   }
 }
 
+/* ─── 収集データのリセット ───────────────────────────────────────── */
+const DATA_RESET_LABELS = { ranking: 'ランキング', history: '稼働履歴', schedule_log: '再起動スケジュールの実行ログ' };
+
+function selectedDataResetTargets() {
+  return [...document.querySelectorAll('.data-reset-target')].filter(el => el.checked).map(el => el.value);
+}
+
+function syncDataResetButton() {
+  document.getElementById('data-reset-open').disabled = selectedDataResetTargets().length === 0;
+}
+
+function openDataReset() {
+  const targets = selectedDataResetTargets();
+  if (!targets.length) { toast('リセットするデータを選んでください', 'error'); return; }
+  document.getElementById('data-reset-summary').textContent =
+    '次のデータを空にします: ' + targets.map(t => DATA_RESET_LABELS[t]).join('、') + '。消す前のファイルは reset-archive/ に退避します。';
+  const input = document.getElementById('data-reset-confirm');
+  input.value = '';
+  document.getElementById('data-reset-submit').disabled = true;
+  document.getElementById('data-reset-modal').classList.remove('hidden');
+  input.focus();
+}
+
+async function submitDataReset(event) {
+  event.preventDefault();
+  if (document.getElementById('data-reset-confirm').value.trim() !== 'リセット') return;
+  const targets = selectedDataResetTargets();
+  const submit = document.getElementById('data-reset-submit');
+  submit.disabled = true;
+  try {
+    const data = await api('POST', '/api/data/reset', { confirm: 'RESET', targets });
+    document.getElementById('data-reset-modal').classList.add('hidden');
+    const names = (data.reset || []).map(t => DATA_RESET_LABELS[t] || t).join('、');
+    toast(names + 'をリセットしました' + (data.archive ? '（退避先: ' + data.archive + '）' : ''), 'success');
+    // ほかのタブを開いたときに取り直させる
+    lastRankingAt = 0; lastHistoryAt = 0; lastDashChartAt = 0; lastScheduleAt = 0;
+    if (targets.includes('schedule_log')) loadScheduleLog(true);
+  } catch (e) {
+    toast('失敗: ' + e.message, 'error');
+    submit.disabled = false;
+  }
+}
+
 /* ─── サーバー終了日時 ───────────────────────────────────────────── */
 function submitShutdownSchedule() {
   const dt = document.getElementById('shutdown-schedule-dt').value;
@@ -3897,6 +3953,11 @@ document.getElementById('world-reset-open').addEventListener('click', openWorldR
 document.getElementById('world-reset-cancel').addEventListener('click', () => document.getElementById('world-reset-modal').classList.add('hidden'));
 document.getElementById('world-reset-form').addEventListener('submit', submitWorldReset);
 document.getElementById('world-reset-confirm').addEventListener('input', e => { document.getElementById('world-reset-submit').disabled = e.target.value.trim() !== 'リセット'; });
+document.getElementById('data-reset-open').addEventListener('click', openDataReset);
+document.getElementById('data-reset-cancel').addEventListener('click', () => document.getElementById('data-reset-modal').classList.add('hidden'));
+document.getElementById('data-reset-form').addEventListener('submit', submitDataReset);
+document.getElementById('data-reset-confirm').addEventListener('input', e => { document.getElementById('data-reset-submit').disabled = e.target.value.trim() !== 'リセット'; });
+document.querySelectorAll('.data-reset-target').forEach(el => el.addEventListener('change', syncDataResetButton));
 document.getElementById('op-unban').addEventListener('click', doUnban);
 document.getElementById('discord-test-btn').addEventListener('click', doNotifyTest);
 
@@ -4015,6 +4076,6 @@ async function bootApp() {
 }
 document.addEventListener('DOMContentLoaded', bootApp);
 </script>
-<script src="/ui/workspace.js?v=3.1.0"></script>
+<script src="/ui/workspace.js?v=3.1.1"></script>
 </body>
 </html>

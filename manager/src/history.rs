@@ -178,6 +178,16 @@ impl Store {
         }
     }
 
+    /// 集めた履歴（メトリクスとセッション）を空にする。history/ ごと archive へ移す（data_reset から呼ぶ）。
+    /// サンプリングと重ならないよう sample_lock を取ってから行う。次のサンプルでフォルダを作り直す。
+    pub async fn reset(&self, archive: &Path) -> std::io::Result<()> {
+        let _guard = self.sample_lock.lock().await;
+        let mut g = self.inner.lock().unwrap();
+        crate::data_reset::move_into(archive, &self.dir)?;
+        g.sessions = SessionFile::default();
+        Ok(())
+    }
+
     fn save_sessions(&self, file: &SessionFile) {
         let v = serde_json::to_value(file).unwrap_or(json!({}));
         if let Err(e) = std::fs::create_dir_all(&self.dir).and_then(|_| util::write_json_atomic(&self.dir.join("sessions.json"), &v, None)) {

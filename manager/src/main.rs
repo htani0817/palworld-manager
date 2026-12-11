@@ -12,6 +12,7 @@ mod auth;
 mod config;
 mod config_diff;
 mod cron;
+mod data_reset;
 mod discord;
 mod history;
 mod ini;
@@ -284,6 +285,7 @@ fn build_router(app: App, www: Option<PathBuf>) -> Router {
         .route("/api/history/metrics", get(history::metrics))
         .route("/api/history/sessions", get(history::sessions))
         .route("/api/history/summary", get(history::summary))
+        .route("/api/data/reset", post(data_reset::reset))
         // メンテナンス
         .route("/api/maintenance/config-diff", get(maintenance::config_diff))
         .route("/api/maintenance/jobs", post(maintenance::create_job))

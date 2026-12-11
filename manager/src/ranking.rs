@@ -6,7 +6,7 @@
 //! データを失わないための作り:
 //! - 変化があったサンプルごとに data_dir/ranking.json を原子的に書き直す
 //! - 10 分ごとに ranking.json.bak へ写す（壊れたときの戻り先）
-//! - 起動時に読み込み、続きから足していく（リセットしない）
+//! - 起動時に読み込み、続きから足していく（空にするのは画面の「収集データのリセット」だけ）
 //! - 壊れたファイルは ranking.json.corrupt-日時 に退避してから .bak を使う
 //!
 //! 数え方:
@@ -16,7 +16,7 @@
 //! - 最高レベルは見た level の最大値（下がっても残す）
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -252,6 +252,20 @@ impl Tracker {
             }),
             sample_lock: tokio::sync::Mutex::new(()),
         }
+    }
+
+    /// 集めたランキングを空にする。今のファイルは archive へ移す（data_reset から呼ぶ）。
+    /// サンプリングと重ならないよう sample_lock を取ってから行う。
+    pub async fn reset(&self, archive: &Path) -> std::io::Result<()> {
+        let _guard = self.sample_lock.lock().await;
+        crate::data_reset::move_into(archive, &self.path)?;
+        crate::data_reset::move_into(archive, &self.bak)?;
+        let mut g = self.inner.lock().unwrap();
+        g.data = Data::empty(util::now_utc_iso());
+        g.prev_ids.clear();
+        g.prev_at = None;
+        g.last_backup = None;
+        Ok(())
     }
 
     fn reset_baseline(&self) {

@@ -162,6 +162,16 @@ impl ScheduleState {
         }
     }
 
+    /// 実行ログを空にする。今のファイルは archive へ移す（data_reset から呼ぶ）。
+    /// 実行中の 1 件は、終わったときに結果を書き込めるよう残す。
+    pub fn reset_log(&self, archive: &std::path::Path) -> std::io::Result<()> {
+        let mut log = self.log.lock().unwrap();
+        crate::data_reset::move_into(archive, &self.log_path)?;
+        log.retain(|e| e.result == "running");
+        self.save_log(&log);
+        Ok(())
+    }
+
     /// ログを 1 件足して保存する。足したログの ID を返す。
     fn log_push(&self, mut e: LogEntry) -> String {
         e.id = util::short_id();
