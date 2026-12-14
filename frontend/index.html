@@ -976,7 +976,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
-<link rel="stylesheet" href="/ui/workspace.css?v=3.1.1">
+<link rel="stylesheet" href="/ui/workspace.css?v=3.1.2">
+<link rel="stylesheet" href="/ui/motion.css?v=3.1.2">
 </head>
 <body>
 
@@ -1496,7 +1497,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <div class="page-head"><h2>サーバー操作</h2></div>
         <div class="card">
           <div class="card-title">安全なメンテナンス</div>
-          <p class="note" style="margin-bottom:12px;">接続者確認、予告、ワールド保存、再起動またはアップデート、REST APIの復旧確認まで順番に実行します。接続者がいる場合は既定で開始しません。</p>
+          <p class="note" style="margin-bottom:12px;">接続者確認、予告、ワールド保存、再起動またはアップデート、REST APIの復旧確認まで順番に実行します。予告中は残り時間（5分・1分・30秒・10秒前など）を、保存の直前には「まもなく再起動」をゲーム内へ自動で流します。接続者がいる場合は既定で開始しません。</p>
           <div class="maintenance-grid">
             <div class="field">
               <label for="maintenance-action">操作</label>
@@ -1793,7 +1794,16 @@ function toast(msg, type = 'info', ms = 4500) {
     el('span', { class: 'toast-msg', text: msg }),
   ]);
   document.getElementById('toast-wrap').append(node);
-  if (ms > 0) setTimeout(() => node.remove(), ms);
+  if (ms > 0) {
+    // 残り時間の線（motion.css）を表示時間に合わせ、消すときは滑り出してから外す
+    node.style.setProperty('--m-life', ms + 'ms');
+    node.classList.add('m-timed');
+    setTimeout(() => {
+      node.classList.add('m-leaving');
+      node.addEventListener('animationend', () => node.remove(), { once: true });
+      setTimeout(() => node.remove(), 400); // 動きを止める設定のときは animationend が来ない
+    }, ms);
+  }
 }
 
 /* ─── アプリ初期化 ───────────────────────────────────────────────── */
@@ -3982,11 +3992,17 @@ function applyTheme(t) {
   localStorage.setItem(THEME_KEY, t);
 }
 document.getElementById('theme-toggle').addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-  hideChartHover();
-  /* 折れ線の系列色は SVG 属性に実値で焼き込まれているため、
-     CSS 変数の切替だけでは追従しない。明示的に描き直す。 */
-  redrawThemedCharts();
+  const swap = () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    hideChartHover();
+    /* 折れ線の系列色は SVG 属性に実値で焼き込まれているため、
+       CSS 変数の切替だけでは追従しない。明示的に描き直す。 */
+    redrawThemedCharts();
+  };
+  // 対応ブラウザーでは、明暗を切り替えるときに画面全体をなめらかに入れ替える
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (document.startViewTransition && !calm) document.startViewTransition(swap);
+  else swap();
 });
 
 /* ─── パンくずリスト ─────────────────────────────────────────────── */
@@ -4076,6 +4092,7 @@ async function bootApp() {
 }
 document.addEventListener('DOMContentLoaded', bootApp);
 </script>
-<script src="/ui/workspace.js?v=3.1.1"></script>
+<script src="/ui/workspace.js?v=3.1.2"></script>
+<script src="/ui/motion.js?v=3.1.2"></script>
 </body>
 </html>

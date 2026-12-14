@@ -318,7 +318,7 @@ function renderBackupJob(job, submitted = false) {
   workspace.backupBusy = !!job && ['queued', 'running'].includes(job.state);
   wsNode('backup-new').disabled = workspace.backupBusy;
   document.querySelectorAll('#backup-detail .backup-actions button').forEach(button => { button.disabled = workspace.backupBusy; });
-  wsNode('backup-job').className = 'backup-job' + (!job ? ' hidden' : job.state === 'failed' ? ' failed' : '');
+  wsNode('backup-job').className = 'backup-job' + (!job ? ' hidden' : job.state === 'failed' ? ' failed' : workspace.backupBusy ? ' busy' : '');
   wsNode('backup-job').textContent = job ? (workspace.backupBusy ? '◌ ' : job.state === 'completed' ? '✓ ' : '！ ') + job.message : '';
   if (job && (previous || submitted) && !workspace.backupBusy) {
     if (job.result?.backup_id) workspace.backupId = job.result.backup_id;

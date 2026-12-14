@@ -1,0 +1,247 @@
+/* 画面の動き（アニメーション・モーション）をまとめたスタイル。
+   index / login / setup / settings の全ページで、ほかの CSS のあとに読む。
+   動きはすべて CSS で付け、JS（motion.js）はクラスを付け外しするだけにする。
+   「視差効果を減らす」設定の端末では、末尾の指定で動きをすべて止める。 */
+
+:root {
+  --m-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --m-ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --m-fast: .16s;
+  --m-mid: .28s;
+  --m-slow: .48s;
+}
+
+/* ── キーフレーム ─────────────────────────────────────────────── */
+@keyframes m-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes m-fade-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes m-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes m-pop-soft { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes m-spin { to { transform: rotate(360deg); } }
+@keyframes m-spin-in { from { opacity: 0; transform: rotate(-120deg) scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes m-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes m-tick { from { opacity: .35; filter: blur(1.5px); } to { opacity: 1; filter: none; } }
+@keyframes m-row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes m-line-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes m-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes m-twinkle { 0%, 100% { transform: rotate(0) scale(1); opacity: 1; } 50% { transform: rotate(90deg) scale(.8); opacity: .7; } }
+@keyframes m-blink { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes m-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-5px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes m-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes m-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes m-toast-in { from { opacity: 0; transform: translateX(28px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes m-toast-out { to { opacity: 0; transform: translateX(28px) scale(.96); } }
+@keyframes m-swap { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+/* 稼働中の点のまわりに広がる輪。基本の 3px の縁取りは残したまま外側に輪を足す */
+@keyframes m-ring {
+  0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 30%, transparent), 0 0 0 3px color-mix(in srgb, var(--lime) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 30%, transparent), 0 0 0 10px transparent; }
+}
+@keyframes m-ring-ok {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+@keyframes m-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 0%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent); }
+}
+
+/* ── タブの切り替え（パネルとカードを順にずらして出す） ─────────── */
+/* display:none から表示に戻るたびにアニメーションが最初から流れる。
+   終わったあとに transform を残すと position:fixed の基準が変わるので fill は backwards にする */
+.tab-panel.active { animation: m-rise var(--m-slow) var(--m-ease-out) backwards; }
+.tab-panel.active > .page-head h2 { animation: m-fade-down var(--m-slow) var(--m-ease-out) backwards; }
+.tab-panel.active > .card,
+.tab-panel.active > .server-hero,
+.tab-panel.active > .resource-tabs,
+.tab-panel.active .kpi-row > .card,
+.tab-panel.active .workspace-charts > .card,
+.tab-panel.active .dash-2col > .card,
+.tab-panel.active .dash-2col-wide > .card,
+.tab-panel.active .resource-grid > .card,
+.tab-panel.active .world-layout > .card,
+.tab-panel.active .ops-grid > .op-card,
+.tab-panel.active .history-chart-grid > .chart-box,
+.tab-panel.active .metrics-grid > .metric-tile,
+.tab-panel.active .backup-workspace > *,
+.tab-panel.active > .file-location,
+.tab-panel.active > .log-toolbar,
+.tab-panel.active > #log-container {
+  animation: m-rise var(--m-slow) var(--m-ease-out) backwards;
+}
+.tab-panel.active :is(.kpi-row, .workspace-charts, .dash-2col, .dash-2col-wide, .resource-grid, .world-layout, .ops-grid, .history-chart-grid, .metrics-grid, .backup-workspace) > :nth-child(2),
+.tab-panel.active > :nth-child(2) { animation-delay: .04s; }
+.tab-panel.active :is(.kpi-row, .workspace-charts, .dash-2col, .dash-2col-wide, .resource-grid, .world-layout, .ops-grid, .history-chart-grid, .metrics-grid, .backup-workspace) > :nth-child(3),
+.tab-panel.active > :nth-child(3) { animation-delay: .08s; }
+.tab-panel.active :is(.kpi-row, .workspace-charts, .ops-grid, .history-chart-grid, .metrics-grid) > :nth-child(4),
+.tab-panel.active > :nth-child(4) { animation-delay: .12s; }
+.tab-panel.active :is(.kpi-row, .workspace-charts, .ops-grid, .history-chart-grid, .metrics-grid) > :nth-child(5),
+.tab-panel.active > :nth-child(5) { animation-delay: .16s; }
+.tab-panel.active :is(.kpi-row, .ops-grid, .metrics-grid) > :nth-child(6),
+.tab-panel.active > :nth-child(6) { animation-delay: .2s; }
+.tab-panel.active :is(.ops-grid, .metrics-grid) > :nth-child(n+7),
+.tab-panel.active > :nth-child(n+7) { animation-delay: .24s; }
+
+/* ダッシュボードの見出し部分 */
+.tab-panel.active .server-emblem { animation: m-pop var(--m-slow) var(--m-ease-spring) .08s backwards; }
+.server-emblem span { display: inline-block; animation: m-twinkle 6s ease-in-out infinite; }
+
+/* ── サイドバー ───────────────────────────────────────────────── */
+#sidebar { transition-duration: .32s; transition-timing-function: var(--m-ease-out); }
+#sidebar .nav-item svg,
+.file-tree-button svg { transition: transform var(--m-mid) var(--m-ease-spring); }
+#sidebar .nav-item:hover svg { transform: translateX(2px) scale(1.06); }
+#sidebar .nav-item.active svg { transform: scale(1.08); }
+#sidebar .nav-item.active::after { animation: m-pop var(--m-mid) var(--m-ease-spring) backwards, m-ring 2.6s ease-out .4s infinite; }
+.file-tree-button { transition: background .15s, color .15s, transform var(--m-mid) var(--m-ease-out); }
+.file-tree-button:hover { transform: translateX(2px); }
+#explorer-dot.dot-on, .dot-on { animation: m-ring-ok 2.4s ease-out infinite; }
+.dot-off, .dot-idle { transition: background var(--m-mid); }
+
+/* ── 上部バー ─────────────────────────────────────────────────── */
+#search-results.open { animation: m-fade-down var(--m-fast) var(--m-ease-out) backwards; transform-origin: top center; }
+#search-results .sr-item { transition: background var(--m-fast), padding-left var(--m-mid) var(--m-ease-out); }
+#search-results .sr-item:hover,
+#search-results .sr-item:focus-visible { padding-left: 18px; }
+#topnav-search { transition: box-shadow var(--m-mid) var(--m-ease-out), border-color var(--m-mid), background var(--m-mid), width var(--m-mid) var(--m-ease-out); }
+#topnav-search-wrap .search-ic { transition: transform var(--m-mid) var(--m-ease-spring), color var(--m-mid); }
+#topnav-search-wrap:focus-within .search-ic { transform: translateY(-50%) scale(1.12); }
+/* テーマを切り替えると、表示に変わった方のアイコンが回りながら出る */
+#theme-toggle svg { animation: m-spin-in var(--m-slow) var(--m-ease-spring) backwards; }
+#theme-toggle:hover svg { transform: rotate(-18deg); transition: transform var(--m-mid) var(--m-ease-spring); }
+/* メニューの開閉で、三本線の中段が縮む */
+#menu-toggle svg line { transition: transform var(--m-mid) var(--m-ease-out); transform-box: fill-box; transform-origin: left center; }
+#menu-toggle[aria-expanded="false"] svg line:nth-child(2) { transform: scaleX(.55); }
+#menu-toggle[aria-expanded="false"] svg line:nth-child(3) { transform: scaleX(.8); }
+.header-status { transition: color var(--m-mid), background var(--m-mid), border-color var(--m-mid); }
+.header-status.running::before { animation: m-ring 2.4s ease-out infinite; }
+#bc-current { display: inline-block; }
+
+/* ── ボタン・入力 ─────────────────────────────────────────────── */
+.btn, .btn-icon, .topnav-item, .hour-btn, .resource-tabs button, .ini-categories button, .workspace-footer button, .editor-tab button {
+  transition-property: background, background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: var(--m-fast);
+  transition-timing-function: var(--m-ease-out);
+}
+.btn:not(:disabled):hover, .topnav-item:hover { transform: translateY(-1px); }
+.btn:not(:disabled):active, .btn-icon:not(:disabled):active, .topnav-item:active,
+.hour-btn:active, .resource-tabs button:active, .ini-categories button:active {
+  transform: translateY(0) scale(.96);
+  transition-duration: .06s;
+}
+.btn-quick svg { transition: transform var(--m-mid) var(--m-ease-spring); }
+.btn-quick:not(:disabled):hover svg { transform: scale(1.14) rotate(-6deg); }
+.btn-icon svg { transition: transform var(--m-mid) var(--m-ease-out); }
+/* 更新ボタンは押すと一回転する（motion.js が .m-spinning を付ける） */
+.m-spinning svg, #explorer-refresh.m-spinning { animation: m-spin .6s var(--m-ease-out); }
+.hour-btn.selected, .ini-categories button.selected, .resource-tabs button.selected { animation: m-pop-soft var(--m-mid) var(--m-ease-out); }
+.input, input, select, textarea { transition: border-color var(--m-mid), box-shadow var(--m-mid) var(--m-ease-out), background var(--m-mid); }
+label.check-label input, .check input { transition: transform var(--m-fast) var(--m-ease-spring); }
+label.check-label input:active, .check input:active { transform: scale(.85); }
+
+/* ── カード ───────────────────────────────────────────────────── */
+.kpi-card, .op-card, .metric-tile, .cmd-item, .schedule-item, .backup-item {
+  transition: transform var(--m-mid) var(--m-ease-out), box-shadow var(--m-mid) var(--m-ease-out), background var(--m-fast), border-color var(--m-fast);
+}
+.kpi-card:hover, .op-card:hover, .metric-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop, var(--shadow)); }
+.cmd-item:hover, .schedule-item:hover { transform: translateY(-1px); }
+.backup-item:hover { transform: translateX(3px); }
+.backup-item.selected { transform: translateX(3px); }
+
+/* 数値が変わったときのちらつき（motion.js が .m-tick を付ける） */
+.m-tick { animation: m-tick .36s var(--m-ease-out); }
+
+/* ── グラフ ───────────────────────────────────────────────────── */
+/* 最初に描いたときとタブを開いたときに、左から線を引くように出す（motion.js が .m-draw を付ける） */
+svg.m-draw polyline,
+svg.m-draw polygon,
+svg.m-draw path { animation: m-wipe .9s var(--m-ease-out) backwards; }
+svg.m-draw .chart-gridline,
+svg.m-draw .chart-axis,
+svg.m-draw text { animation: m-fade var(--m-slow) ease-out backwards; }
+svg.m-draw circle { transform-box: fill-box; transform-origin: center; animation: m-pop var(--m-slow) var(--m-ease-spring) .25s backwards; }
+svg.m-draw .spark-dot { animation-delay: .75s; }
+.spark-dot { transform-box: fill-box; transform-origin: center; }
+.chart-tooltip { animation: m-fade .12s ease-out backwards; }
+
+/* ── 表・一覧 ─────────────────────────────────────────────────── */
+/* 新しく増えた行と項目だけ動かす（motion.js が .m-row-in / .m-item-in を付ける） */
+.m-row-in { animation: m-row-in .38s var(--m-ease-out) backwards; }
+.m-item-in { animation: m-rise .38s var(--m-ease-out) backwards; }
+.m-line-in { animation: m-line-in .26s var(--m-ease-out) backwards; }
+.m-swap { animation: m-swap var(--m-mid) var(--m-ease-out); }
+tbody tr { transition: background .12s; }
+
+/* ── 表示・非表示で出てくる部品 ───────────────────────────────── */
+/* display:none から出るたびに流れるので、出すたびに軽く動く */
+.cmd-result, .ini-notice, .editor-workspace, .msg { animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards; }
+details[open] > :not(summary) { animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards; }
+.empty-symbol { display: inline-block; animation: m-float 4s ease-in-out infinite; }
+
+/* バックアップの進み具合 */
+.backup-job:not(.hidden) { animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards; }
+.backup-job.busy {
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--lime) 22%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards, m-shimmer 1.6s linear infinite;
+}
+.backup-job.failed { animation: m-shake .45s var(--m-ease-out); }
+
+/* 実行中・待機中の状態ラベルはゆっくり明滅する */
+.status-tag { transition: color var(--m-mid), background var(--m-mid); }
+.status-tag:is(.pending, .countdown, .saving, .restarting, .updating, .verifying, .checking),
+.slog-badge.running, .s-status.running { animation: m-blink 1.6s ease-in-out infinite; }
+.status-tag.failed { animation: m-shake .45s var(--m-ease-out); }
+
+/* サーバー終了日時の帯 */
+#shutdown-banner.countdown { animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards, m-breathe 2.4s ease-in-out .3s infinite; }
+#shutdown-banner.reached { animation: m-shake .5s var(--m-ease-out); }
+
+/* ── モーダル ─────────────────────────────────────────────────── */
+/* 閉じるときも動かすため、.hidden は display:none ではなく見えなくするだけにする。
+   visibility:hidden なのでフォーカスも読み上げも届かない */
+.overlay { opacity: 1; visibility: visible; transition: opacity var(--m-mid) var(--m-ease-out), visibility 0s linear 0s; }
+.overlay.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s var(--m-ease-out), visibility 0s linear .2s; }
+.overlay .modal { transition: transform .36s var(--m-ease-spring), opacity var(--m-mid) var(--m-ease-out); }
+.overlay.hidden .modal { opacity: 0; transform: translateY(12px) scale(.96); transition-timing-function: var(--m-ease-out); transition-duration: .2s; }
+
+/* ── 通知（トースト） ─────────────────────────────────────────── */
+.toast { position: relative; overflow: hidden; animation: m-toast-in .42s var(--m-ease-spring) backwards; }
+.toast .toast-icon { display: inline-block; animation: m-pop .4s var(--m-ease-spring) .12s backwards; }
+.toast.m-leaving { animation: m-toast-out .24s var(--m-ease-out) forwards; pointer-events: none; }
+/* 自動で消える通知は、残り時間を下の細い線で見せる */
+.toast.m-timed::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: currentColor; opacity: .25; transform-origin: left center;
+  animation: m-life var(--m-life, 4.5s) linear forwards;
+}
+.toast.success.m-timed::after { background: var(--ok); opacity: .5; }
+.toast.error.m-timed::after { background: var(--err); opacity: .5; }
+
+/* ── ログ ─────────────────────────────────────────────────────── */
+#log-container > * { transform-origin: left center; }
+
+/* ── ログイン・初期設定・設定ページ ───────────────────────────── */
+.page > .brand { animation: m-fade-down var(--m-slow) var(--m-ease-out) backwards; }
+.page > .brand .mark { animation: m-pop var(--m-slow) var(--m-ease-spring) .1s backwards; }
+.page > .card { animation: m-rise var(--m-slow) var(--m-ease-out) backwards; }
+.page > .card:nth-of-type(2) { animation-delay: .06s; }
+.page > .card:nth-of-type(3) { animation-delay: .12s; }
+.page > .card:nth-of-type(4) { animation-delay: .18s; }
+.page > .card:nth-of-type(n+5) { animation-delay: .24s; }
+.brand a { transition: transform var(--m-fast) var(--m-ease-out), background var(--m-fast), border-color var(--m-fast); }
+.brand a:hover { transform: translateY(-1px); }
+.dot.run { animation: m-blink 1.2s ease-in-out infinite; }
+.dot.ok { animation: m-pop var(--m-mid) var(--m-ease-spring); }
+.dot.err { animation: m-shake .45s var(--m-ease-out); }
+.msg.error { animation: m-fade-down var(--m-mid) var(--m-ease-out) backwards, m-shake .45s var(--m-ease-out) .1s; }
+
+/* ── テーマ切り替え（View Transitions） ───────────────────────── */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .35s; animation-timing-function: var(--m-ease-out); }
+
+/* ── 視差効果を減らす設定では動きを止める ─────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}

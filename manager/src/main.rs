@@ -165,7 +165,7 @@ async fn run(addr: SocketAddr, data_dir: PathBuf, www: Option<PathBuf>) -> ExitC
 
     // 常駐ループ
     tokio::spawn(app.clone().run_metrics_sampler());
-    tokio::spawn(app.clone().run_discord_memory_loop());
+    tokio::spawn(app.clone().run_discord_resource_loop());
     tokio::spawn(app.clone().run_discord_lifecycle_loop());
     tokio::spawn(app.clone().run_ranking_sampler());
     tokio::spawn(app.clone().run_history_sampler());

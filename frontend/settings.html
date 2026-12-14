@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>設定 - Palworld Server Manager</title>
-<script src="ui/auth.js?v=3.1.1"></script>
-<link rel="stylesheet" href="ui/auth.css?v=3.1.1">
+<script src="ui/auth.js?v=3.1.2"></script>
+<link rel="stylesheet" href="ui/auth.css?v=3.1.2">
+<link rel="stylesheet" href="ui/motion.css?v=3.1.2">
 </head>
 <body>
 <main class="page">
@@ -69,6 +70,7 @@
       <label for="discord_webhook_url">通知の Webhook URL <span id="wh-state" class="hint"></span></label>
       <input type="url" class="mono" id="discord_webhook_url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false">
       <label class="check"><input type="checkbox" id="wh-clear">解除する</label>
+      <div class="hint">メモリ・CPU・ディスクの使用率が 80% を超えたとき（警告）、90% を超えたとき（危険）、下がったときに送ります。CPU は 2 分続いたときだけ送ります</div>
     </div>
     <div class="field">
       <label for="discord_lifecycle_webhook_url">起動・停止通知の Webhook URL <span id="lc-state" class="hint"></span></label>

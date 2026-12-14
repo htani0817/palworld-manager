@@ -21,6 +21,24 @@ const ACTIVE: [&str; 6] = ["checking", "countdown", "saving", "restarting", "upd
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(180);
 const VERIFY_POLL: Duration = Duration::from_secs(2);
 const VERIFY_INITIAL_DELAY: Duration = Duration::from_secs(2);
+/// 保存・再起動の直前の予告から、実際に保存を始めるまでの待ち（接続者がいるときだけ）
+const FINAL_NOTICE: Duration = Duration::from_secs(5);
+/// カウントダウン中にゲーム内へ残り時間を予告する時点（秒）
+const NOTICE_MARKS: [u64; 7] = [300, 240, 180, 120, 60, 30, 10];
+
+/// 次に予告する残り秒数（left より小さい最大の時点。無ければ 0）。
+fn next_mark(left: u64) -> u64 {
+    NOTICE_MARKS.iter().copied().find(|m| *m < left).unwrap_or(0)
+}
+
+/// 残り秒数を「1分30秒」のように書く。
+fn fmt_left(sec: u64) -> String {
+    match (sec / 60, sec % 60) {
+        (0, s) => format!("{s}秒"),
+        (m, 0) => format!("{m}分"),
+        (m, s) => format!("{m}分{s}秒"),
+    }
+}
 
 #[derive(Serialize, Clone, Debug)]
 pub struct JobState {
@@ -216,17 +234,35 @@ impl App {
     async fn execute_maintenance(&self, req: &StartJobReq, was_running: bool, flag: &CancelFlag) -> Result<Flow, String> {
         let ms = &self.maint;
         let message = req.message.as_deref().filter(|m| !m.is_empty());
+        let what = if req.action == "restart" { "再起動" } else { "アップデートのため停止" };
         if message.is_some() || req.countdown_seconds > 0 {
             let _g = self.ops.op_lock.clone().lock_owned().await;
             ms.set_status("countdown");
             if let Some(m) = message {
                 self.pal_announce(m).await.map_err(|e| format!("アナウンスに失敗しました: {e}"))?;
             }
-            let mut cancelled = flag.is_set();
-            if req.countdown_seconds > 0 && !cancelled {
-                cancelled = flag.wait_timeout(Duration::from_secs(req.countdown_seconds as u64)).await;
+            // 残り時間をゲーム内に予告しながら待つ（止まっているサーバーには送らない）
+            let mut left = req.countdown_seconds.max(0) as u64;
+            let mut first = true;
+            while left > 0 && !flag.is_set() {
+                if was_running {
+                    if first {
+                        self.announce_quiet(&format!("[メンテナンス] {}後にサーバーを{what}します", fmt_left(left))).await;
+                    } else {
+                        self.announce_quiet(&format!("[メンテナンス] あと{}でサーバーを{what}します", fmt_left(left))).await;
+                    }
+                }
+                first = false;
+                let next = next_mark(left);
+                if flag.wait_timeout(Duration::from_secs(left - next)).await {
+                    break;
+                }
+                left = next;
             }
-            if cancelled || flag.is_set() {
+            if flag.is_set() {
+                if was_running {
+                    self.announce_quiet(&format!("[メンテナンス] サーバーの{what}を中止しました")).await;
+                }
                 return Ok(Flow::Cancelled);
             }
         }
@@ -245,6 +281,13 @@ impl App {
             ms.inner.lock().unwrap().state.player_count = Some(n);
             if n > 0 && !req.allow_players {
                 return Err(format!("保存直前にプレイヤー接続を確認したため実行しませんでした（接続中: {n}人）"));
+            }
+            // 保存と再起動の直前に、ゲーム内へ最後の予告を出して少し待つ（失敗しても止めない）
+            ms.set_status("countdown");
+            self.announce_quiet(&format!("[メンテナンス] まもなくサーバーを{what}します。ワールドを保存します")).await;
+            if n > 0 && flag.wait_timeout(FINAL_NOTICE).await {
+                self.announce_quiet(&format!("[メンテナンス] サーバーの{what}を中止しました")).await;
+                return Ok(Flow::Cancelled);
             }
             {
                 let mut g = ms.inner.lock().unwrap();
@@ -379,6 +422,23 @@ pub async fn config_diff(State(app): State<App>) -> Result<axum::Json<Value>, Ap
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn countdown_notice_marks() {
+        // 60 秒なら 60→30→10→0 の順に予告する
+        let mut left = 60;
+        let mut seen = vec![left];
+        while left > 0 {
+            left = next_mark(left);
+            seen.push(left);
+        }
+        assert_eq!(seen, vec![60, 30, 10, 0]);
+        assert_eq!(next_mark(5), 0);
+        assert_eq!(next_mark(90), 60);
+        assert_eq!(fmt_left(90), "1分30秒");
+        assert_eq!(fmt_left(120), "2分");
+        assert_eq!(fmt_left(30), "30秒");
+    }
 
     #[test]
     fn counts_players() {
