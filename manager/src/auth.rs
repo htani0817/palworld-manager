@@ -135,12 +135,18 @@ pub async fn origin_guard(req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
+/// 構成図の画像。内部の IP やホスト名が写るので、ログインしている人にだけ配る。
+/// 本番は nginx が /api/auth/check で確かめ、開発用に manager が画面を配るときはここで止める。
+pub fn is_private_asset(path: &str) -> bool {
+    matches!(path, "/assets/diagram.png" | "/assets/diagram.webp")
+}
+
 /// /api と /ws はログインが必要。ログイン前に使えるのは認証と初期設定だけ。
 pub async fn require_auth(State(app): State<App>, req: Request, next: Next) -> Response {
     let path = req.uri().path();
     let public = path.starts_with("/api/auth/")
         || ((path == "/api/setup" || path == "/api/setup/status") && !app.config().setup_completed());
-    let protected = path.starts_with("/api/") || path.starts_with("/ws/");
+    let protected = path.starts_with("/api/") || path.starts_with("/ws/") || is_private_asset(path);
     if protected && !public && !is_authenticated(&app, req.headers()) {
         return ApiError::new(401, "ログインしてください").into_response();
     }
@@ -155,6 +161,14 @@ pub async fn auth_state(State(app): State<App>, headers: HeaderMap) -> Response 
         "authenticated": is_authenticated(&app, &headers),
     });
     util::json_no_store(StatusCode::OK, body)
+}
+
+/// nginx の auth_request から呼ぶ。ログイン済みなら 204、そうでなければ 401（本文なし）。
+pub async fn auth_check(State(app): State<App>, headers: HeaderMap) -> Response {
+    let status = if is_authenticated(&app, &headers) { StatusCode::NO_CONTENT } else { StatusCode::UNAUTHORIZED };
+    let mut res = status.into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res
 }
 
 #[derive(Deserialize)]
@@ -205,6 +219,14 @@ pub async fn logout(State(app): State<App>, headers: HeaderMap) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_assets_are_only_the_diagram() {
+        assert!(is_private_asset("/assets/diagram.png"));
+        assert!(is_private_asset("/assets/diagram.webp"));
+        assert!(!is_private_asset("/assets/worldmap.png"));
+        assert!(!is_private_asset("/assets/diagram.png.bak"));
+    }
 
     #[test]
     fn hash_and_verify() {

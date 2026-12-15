@@ -45,6 +45,10 @@ FPS、フレーム時間、接続人数、CPU、メモリ、回線の受信・�
 
 ![稼働履歴。FPS・フレーム時間・接続人数・CPU・メモリ・回線のグラフとセッション履歴](docs/images/history.png)
 
+### 構成図
+
+サーバーの構成図（ネットワークや機器のつながりを描いた画像）を、サイドバーの「管理」の一番上に出す。画像は自分で描いて、あとからサーバーに置く。置き方は「[構成図の画像](#構成図の画像)」を参照。
+
 ### コマンドパネル
 
 `/Info`、`/ShowPlayers`、`/Broadcast`、`/KickPlayer`、`/BanPlayer`、`/UnBanPlayer`、`/Save`、`/Shutdown`、`/DoExit`。
@@ -281,6 +285,25 @@ sudo restorecon -R /usr/share/palworld-manager/www/assets
 - **位置がずれたら** — `frontend/index.html` の `WORLD_MAP_CONFIG`（座標の範囲と反転）を直します。DevTools のコンソールで `window.worldMapDebug = true` にすると、クリックした位置のワールド座標とマップ座標が出ます
 
 座標の変換は Palworld 1.0 の式（`map_x = (world_y + 18) / 725`、`map_y = (world_x + 375247) / 725`）を使っています。ファストトラベル 157 地点で位置が合うことを確かめてあります。
+
+## 構成図の画像
+
+構成図タブは、画面のフォルダに `assets/diagram.png` か `assets/diagram.webp` があれば、それを表示します（`.png` が優先）。無いときは置き方の案内を出します。
+
+置き場所はサーバーの `/usr/share/palworld-manager/www/assets/` です。座標マップの画像と同じく、`install.sh` で manager を更新しても引き継がれます。
+
+```bash
+sudo install -D -m 0644 diagram.png /usr/share/palworld-manager/www/assets/diagram.png
+```
+
+```bash
+sudo restorecon -R /usr/share/palworld-manager/www/assets
+```
+
+- **見られる人** — 構成図には内部の IP アドレスやホスト名が写るので、ログインしている人にだけ配ります。nginx が `auth_request` で manager の `/api/auth/check` に確かめ、ログインしていなければ 401 を返します。Cloudflare Tunnel 経由でも同じです
+- **差し替え** — 同じ名前で上書きしたあと、タブの「読み直す」を押します。ブラウザーには古い画像を残さないよう `no-cache` で配ります
+- **大きさ** — 幅に合わせて縮めて出します。「原寸で見る」で原寸にし、スクロールして見られます。「別のタブで開く」で画像だけを開けます
+- **リポジトリには入れない** — `frontend/assets/` は `.gitignore` に入れてあり、配布物にも含めていません
 
 ## ファイル構成
 

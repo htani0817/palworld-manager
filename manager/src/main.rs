@@ -239,6 +239,7 @@ fn build_router(app: App, www: Option<PathBuf>) -> Router {
     let api = Router::new()
         // 認証と初期設定
         .route("/api/auth/state", get(auth::auth_state))
+        .route("/api/auth/check", get(auth::auth_check))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/setup", post(setup::setup))
