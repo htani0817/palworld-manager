@@ -1,11 +1,11 @@
-# テストと、RHEL 9 向け配布物（musl の静的バイナリ＋画面＋導入スクリプト）の作成。
+# テストと、Ubuntu Server 26.04 LTS 向け配布物（musl の静的バイナリ＋画面＋導入スクリプト）の作成。
 # v から始まるタグを push すると GitHub Releases に tar.gz を載せる。
 name: build
 
 on:
   push:
-    # ft/rhel9 は main にマージしない長期ブランチなので、push でも配布物を作る
-    branches: [main, ft/rhel9]
+    # ft/ubuntu-server は main にマージしない長期ブランチなので、push でも配布物を作る
+    branches: [main, ft/ubuntu-server]
     tags: ['v*']
   pull_request:
   workflow_dispatch:

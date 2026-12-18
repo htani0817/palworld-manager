@@ -1,8 +1,10 @@
 # Palworld Server Manager
 
-Palworld 専用サーバーをブラウザから管理するツールです。RHEL 9 系（RHEL / AlmaLinux / Rocky Linux）の x86_64 サーバーに入れて、ブラウザで初期設定をすれば、Palworld 本体の導入から起動、監視、更新、バックアップまでこの画面だけで済みます。サーバー側にスクリプトを置いたり、sudo の設定を書いたりする必要はありません。
+Palworld 専用サーバーをブラウザから管理するツールです。Ubuntu Server 26.04 LTS の x86_64 サーバーに入れて、ブラウザで初期設定をすれば、Palworld 本体の導入から起動、監視、更新、バックアップまでこの画面だけで済みます。サーバー側にスクリプトを置いたり、sudo の設定を書いたりする必要はありません。
 
 manager 本体は Rust の 1 ファイル（musl の静的バイナリ）で、画面のファイルは nginx が配ります。manager がするのは API と定期処理だけなので、メモリと CPU の大半はゲームサーバーに回せます。
+
+このブランチ（`ft/ubuntu-server`）は Ubuntu 向けで、Release の名前には `-ubuntu26.04` が付きます。RHEL 9 系向けは `ft/rhel9` ブランチ（`-rhel9` の付いた Release）にあります。画面と機能はどちらも同じです。
 
 ![ダッシュボード。稼働状況、プレイヤー数、CPU・メモリ・ディスク使用率、回線の受信・送信量と、CPU・メモリ・回線の推移グラフ](docs/images/dashboard.png)
 
@@ -143,18 +145,18 @@ manager もゲームサーバーも、専用のユーザー `palworld` で動き
 
 ## 導入
 
-前提は RHEL 9 系の x86_64 と、`dnf` でパッケージを入れられることです。メモリは Palworld 本体のために 16GB 以上をおすすめします。
+前提は Ubuntu Server 26.04 LTS の x86_64 と、`apt` でパッケージを入れられることです（動作確認も Ubuntu Server 26.04.1 LTS で行っています）。メモリは Palworld 本体のために 16GB 以上をおすすめします。
 
 ### 1. 配布物を用意する
 
 [Releases](../../releases) から `palworld-manager-<版>-x86_64-linux.tar.gz` を取ってきて展開します。
 
 ```bash
-tar -xzf palworld-manager-v3.0.0-rhel9-x86_64-linux.tar.gz
+tar -xzf palworld-manager-v1.0.0-ubuntu26.04-x86_64-linux.tar.gz
 ```
 
 ```bash
-cd palworld-manager-v3.0.0-rhel9-x86_64-linux
+cd palworld-manager-v1.0.0-ubuntu26.04-x86_64-linux
 ```
 
 自分でビルドするときは、このリポジトリで `cd manager && cargo build --release` してから同じ手順を進めます。`install.sh` は `manager/target/` の下の実行ファイルも探します。
@@ -167,11 +169,10 @@ sudo ./deploy/install.sh
 
 このスクリプトがすること:
 
-- `nginx`、`glibc.i686`、`libstdc++.i686`（steamcmd 用）、`policycoreutils-python-utils` を入れる
+- `nginx`、`lib32gcc-s1`・`lib32stdc++6`（steamcmd 用）、`polkitd`、`curl` などを `apt-get` で入れる（i386 のアーキテクチャは足さない）
 - ユーザー `palworld` と、`/opt/palworld`・`/var/lib/palworld-manager` を作る
 - manager と画面を配置し、systemd のユニット、polkit のルール、nginx の設定を入れる
-- SELinux が有効なら、ポートとファイルのラベルを付け、nginx から manager へ中継するためのポリシー（`deploy/selinux/palworld_manager.cil`）を入れる（SELinux は enforcing のまま使える）
-- firewalld が動いていれば、ゲームのポート（`8211/udp`）と画面のポート（`8080/tcp`）を開ける
+- ufw が有効（`Status: active`）なら、ゲームのポート（`8211/udp`）と画面のポート（`8080/tcp`）を開ける。無効のときは触らない（Ubuntu Server の既定は無効）
 - nginx と manager を起動する
 
 Palworld 本体はまだ入れません。本体はこのあと画面から入れます。
@@ -181,8 +182,8 @@ Palworld 本体はまだ入れません。本体はこのあと画面から入�
 | 変数 | 意味 | 既定 |
 | --- | --- | --- |
 | `PM_HTTP_PORT` | 画面のポート | `8080` |
-| `PM_GAME_PORT` | firewalld で開けるゲームのポート | `8211` |
-| `PM_NO_FIREWALL` | `1` にすると firewalld を触らない | なし |
+| `PM_GAME_PORT` | ufw で開けるゲームのポート | `8211` |
+| `PM_NO_FIREWALL` | `1` にすると ufw を触らない | なし |
 | `PM_BIN` | manager の実行ファイルの場所 | 同梱のもの |
 
 ```bash
@@ -216,14 +217,10 @@ sudo cat /var/lib/palworld-manager/setup-token
 - ゲームのポート、REST API のポート、AdminPassword
 - 管理画面のパスワード
 
-ポートと AdminPassword は、Palworld を止めてから変えます（動いている間は変更を受け付けません）。参加用のパスワード（`ServerPassword`）や最大人数などのゲームの設定は、左のメニューの「設定ファイル」で変えます。ゲームのポートを変えたときは、firewalld も合わせて開けてください。
+ポートと AdminPassword は、Palworld を止めてから変えます（動いている間は変更を受け付けません）。参加用のパスワード（`ServerPassword`）や最大人数などのゲームの設定は、左のメニューの「設定ファイル」で変えます。ゲームのポートを変えたときは、ufw を使っていれば合わせて開けてください。
 
 ```bash
-sudo firewall-cmd --permanent --add-port=<新しいポート>/udp
-```
-
-```bash
-sudo firewall-cmd --reload
+sudo ufw allow <新しいポート>/udp
 ```
 
 ### パスワードを忘れたとき
@@ -274,10 +271,6 @@ sudo journalctl -u palworld -f
 sudo install -D -m 0644 worldmap.png /usr/share/palworld-manager/www/assets/worldmap.png
 ```
 
-```bash
-sudo restorecon -R /usr/share/palworld-manager/www/assets
-```
-
 - **画像の条件** — Palworld 1.0 の全域のワールドマップ（正方形）で、四辺がゲーム内のマップ座標 ±1000 に一致するもの。ゲーム内マップのテクスチャ（T_WorldMap）から取った画像はこの条件を満たします
 - **入手方法** — ゲームデータから取り出した画像（例: [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools) の `resources/assets/maps/T_WorldMap.webp`）か、ゲーム内マップの全体を UI を消して正方形で撮った画像
 - **著作権** — マップ画像はポケットペア社の著作物です。個人のサーバー管理の範囲で使ってください。`frontend/assets/` は `.gitignore` に入れてあり、配布物にも含めていません
@@ -294,10 +287,6 @@ sudo restorecon -R /usr/share/palworld-manager/www/assets
 
 ```bash
 sudo install -D -m 0644 diagram.png /usr/share/palworld-manager/www/assets/diagram.png
-```
-
-```bash
-sudo restorecon -R /usr/share/palworld-manager/www/assets
 ```
 
 - **見られる人** — 構成図には内部の IP アドレスやホスト名が写るので、ログインしている人にだけ配ります。nginx が `auth_request` で manager の `/api/auth/check` に確かめ、ログインしていなければ 401 を返します。Cloudflare Tunnel 経由でも同じです
@@ -377,11 +366,11 @@ node --test frontend/tests/
 GitHub Actions（`.github/workflows/release.yml`）が、push と pull request のたびにテストを流し、musl の静的バイナリと画面、`deploy/` をまとめた `tar.gz` を作ります。`v` から始まるタグを push すると、GitHub Releases に載せます。
 
 ```bash
-git tag v3.0.0-rhel9
+git tag v1.0.0-ubuntu26.04
 ```
 
 ```bash
-git push origin v3.0.0-rhel9
+git push origin v1.0.0-ubuntu26.04
 ```
 
 ## License
