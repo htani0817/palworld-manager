@@ -152,11 +152,11 @@ manager もゲームサーバーも、専用のユーザー `palworld` で動き
 [Releases](../../releases) から `palworld-manager-<版>-x86_64-linux.tar.gz` を取ってきて展開します。
 
 ```bash
-tar -xzf palworld-manager-v1.0.0-ubuntu26.04-x86_64-linux.tar.gz
+tar -xzf palworld-manager-v1.0.1-ubuntu26.04-x86_64-linux.tar.gz
 ```
 
 ```bash
-cd palworld-manager-v1.0.0-ubuntu26.04-x86_64-linux
+cd palworld-manager-v1.0.1-ubuntu26.04-x86_64-linux
 ```
 
 自分でビルドするときは、このリポジトリで `cd manager && cargo build --release` してから同じ手順を進めます。`install.sh` は `manager/target/` の下の実行ファイルも探します。
@@ -366,11 +366,11 @@ node --test frontend/tests/
 GitHub Actions（`.github/workflows/release.yml`）が、push と pull request のたびにテストを流し、musl の静的バイナリと画面、`deploy/` をまとめた `tar.gz` を作ります。`v` から始まるタグを push すると、GitHub Releases に載せます。
 
 ```bash
-git tag v1.0.0-ubuntu26.04
+git tag v1.0.1-ubuntu26.04
 ```
 
 ```bash
-git push origin v1.0.0-ubuntu26.04
+git push origin v1.0.1-ubuntu26.04
 ```
 
 ## License

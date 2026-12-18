@@ -182,7 +182,9 @@ impl App {
     async fn ensure_steamcmd(&self, log: LogFn<'_>) -> Result<PathBuf, String> {
         let dir = PathBuf::from(self.config().steamcmd_dir);
         let sh = dir.join("steamcmd.sh");
-        if sh.is_file() {
+        // 展開が途中で止まると steamcmd.sh だけ残ることがあるので、本体（linux32/steamcmd）もそろって初めて使う
+        let bin = dir.join("linux32/steamcmd");
+        if sh.is_file() && bin.is_file() {
             return Ok(sh);
         }
         log("steamcmd をダウンロードしています");
@@ -205,8 +207,10 @@ impl App {
         if out.code != 0 {
             return Err(format!("steamcmd を展開できません: {}", out.stderr));
         }
-        if !sh.is_file() {
-            return Err(format!("{} が見つかりません", sh.display()));
+        for p in [&sh, &bin] {
+            if !p.is_file() {
+                return Err(format!("{} が見つかりません", p.display()));
+            }
         }
         log("steamcmd を用意しました");
         Ok(sh)
