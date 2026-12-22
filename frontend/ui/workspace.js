@@ -13,6 +13,16 @@ function workspaceButton(label, action, cls = 'btn btn-ghost btn-sm') {
   return el('button', {text: label, class: cls, attrs: {type: 'button'}, on: {click: action}});
 }
 
+/* 一覧を作り直すとフォーカスが消えるため、中にあったときは同じ data-focus-key の項目へ戻す */
+function redrawKeepingFocus(container, draw) {
+  const active = document.activeElement;
+  const key = active && container.contains(active) ? active.getAttribute('data-focus-key') : null;
+  draw();
+  if (key === null) return;
+  const next = [...container.querySelectorAll('[data-focus-key]')].find(item => item.getAttribute('data-focus-key') === key);
+  if (next) next.focus({preventScroll: true});
+}
+
 function initWorkspace() {
   document.querySelectorAll('[data-open]').forEach(button => button.addEventListener('click', () => navTo(button.dataset.open)));
   wsNode('main-col').append(el('footer', {class: 'workspace-footer'}, [
@@ -55,7 +65,7 @@ function initWorkspace() {
   });
   wsNode('backup-new').addEventListener('click', () => {
     wsNode('backup-label').value = '手動バックアップ ' + new Date().toLocaleDateString('ja-JP');
-    wsNode('backup-modal').classList.remove('hidden'); wsNode('backup-label').focus();
+    wsNode('backup-modal').classList.remove('hidden'); // フォーカスは installModalAccessibility が移す
   });
   wsNode('backup-cancel').addEventListener('click', () => wsNode('backup-modal').classList.add('hidden'));
   wsNode('backup-scope').addEventListener('change', () => wsNode('backup-paths-field').classList.toggle('hidden', wsNode('backup-scope').value !== 'custom'));
@@ -195,10 +205,21 @@ function renderEditor() {
   wsNode('editor-workspace').classList.toggle('hidden', !workspace.activeEditor);
   const file = workspace.editors.get(workspace.activeEditor);
   if (!file) return;
+  redrawKeepingFocus(wsNode('editor-tabs'), () => drawEditorTabs(file));
+  wsNode('editor-path').textContent = file.path;
+  if (wsNode('editor-content').value !== file.content) wsNode('editor-content').value = file.content;
+  wsNode('editor-content').readOnly = file.saving || file.reloading;
+  wsNode('editor-reload').disabled = file.saving || file.reloading;
+  wsNode('editor-save').disabled = !file.dirty || file.saving || file.reloading;
+  wsNode('editor-state').textContent = file.reloading ? '読み込み中…' : file.saving ? '保存中…' : file.dirty ? '● 未保存の変更' : '保存済み';
+  wsNode('editor-lines').textContent = file.content.split('\n').map((_, i) => i + 1).join('\n');
+}
+
+function drawEditorTabs(file) {
   const tabs = wsNode('editor-tabs'); clear(tabs);
   for (const [path, doc] of workspace.editors) {
     const button = workspaceButton((doc.dirty ? '● ' : '⚙ ') + path.split('/').pop(), () => { workspace.activeEditor = path; renderEditor(); }, '');
-    button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(path === file.path));
+    button.setAttribute('data-focus-key', 'open:' + path); button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(path === file.path));
     const remove = () => {
       workspace.editors.delete(path);
       if (workspace.activeEditor === path) workspace.activeEditor = [...workspace.editors.keys()].pop() || null;
@@ -209,16 +230,9 @@ function renderEditor() {
       if (doc.dirty) openModal('変更を破棄', path + ' の未保存の変更を破棄しますか？', remove);
       else remove();
     }, '');
-    close.setAttribute('aria-label', path + 'を閉じる');
+    close.setAttribute('data-focus-key', 'close:' + path); close.setAttribute('aria-label', path + 'を閉じる');
     tabs.append(el('div', {class: 'editor-tab' + (path === file.path ? ' selected' : '')}, [button, close]));
   }
-  wsNode('editor-path').textContent = file.path;
-  if (wsNode('editor-content').value !== file.content) wsNode('editor-content').value = file.content;
-  wsNode('editor-content').readOnly = file.saving || file.reloading;
-  wsNode('editor-reload').disabled = file.saving || file.reloading;
-  wsNode('editor-save').disabled = !file.dirty || file.saving || file.reloading;
-  wsNode('editor-state').textContent = file.reloading ? '読み込み中…' : file.saving ? '保存中…' : file.dirty ? '● 未保存の変更' : '保存済み';
-  wsNode('editor-lines').textContent = file.content.split('\n').map((_, i) => i + 1).join('\n');
 }
 
 function editorChanged() {
@@ -255,9 +269,13 @@ async function loadBackups() {
 }
 
 function renderBackups() {
+  redrawKeepingFocus(wsNode('backup-list'), drawBackupList);
+}
+
+function drawBackupList() {
   const list = wsNode('backup-list'); clear(list);
   workspace.backups.forEach(backup => {
-    const button = el('button', {class: 'backup-item' + (backup.id === workspace.backupId ? ' selected' : ''), attrs: {type: 'button'}, on: {click: () => showBackup(backup.id)}}, [
+    const button = el('button', {class: 'backup-item' + (backup.id === workspace.backupId ? ' selected' : ''), attrs: {type: 'button', 'data-focus-key': backup.id}, on: {click: () => showBackup(backup.id)}}, [
       el('strong', {text: backup.label}), el('small', {text: backup.invalid ? 'ファイルを確認してください' : formatBytes(backup.archive_bytes) + ' · ' + backup.file_count + ' ファイル'}),
       backup.created_at ? el('small', {text: new Date(backup.created_at).toLocaleString('ja-JP')}) : null,
     ]);
@@ -411,8 +429,8 @@ function installConsole() {
 }
 
 function installModalAccessibility() {
-  let previousFocus = null;
   document.querySelectorAll('.overlay').forEach(overlay => {
+    let opened = false, previousFocus = null;
     const modal = overlay.querySelector('.modal');
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
     if (!modal.hasAttribute('aria-labelledby')) {
@@ -420,7 +438,10 @@ function installModalAccessibility() {
       if (title) { title.id ||= overlay.id + '-heading'; modal.setAttribute('aria-labelledby', title.id); }
     }
     new MutationObserver(() => {
-      if (!overlay.classList.contains('hidden')) {
+      const visible = !overlay.classList.contains('hidden');
+      if (visible === opened) return; // 開閉以外の class の変化では、戻り先を書き換えない
+      opened = visible;
+      if (visible) {
         previousFocus = document.activeElement;
         wsNode('app').inert = true;
         const target = modal.querySelector('input:not([disabled]), textarea:not([disabled]), button:not([disabled])');

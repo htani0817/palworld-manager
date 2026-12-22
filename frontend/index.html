@@ -845,7 +845,9 @@ textarea.input { resize: vertical; }
   gap: 10px;
 }
 .toast-icon { font-size: 16px; flex-shrink: 0; line-height: 1.4; }
-.toast-msg { flex: 1; line-height: 1.5; }
+.toast-msg { flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.toast-close { flex-shrink: 0; width: 28px; height: 28px; margin: -4px -8px -4px 0; padding: 0; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.toast-close:hover { color: var(--text); }
 .toast.success { border-left-color: var(--ok); }
 .toast.success .toast-icon { color: var(--ok); }
 .toast.error   { border-left-color: var(--err); }
@@ -1091,7 +1093,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         </button>
         <div id="topnav-search-wrap">
           <svg class="search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-          <input id="topnav-search" type="text" placeholder="機能を検索" autocomplete="off">
+          <input id="topnav-search" type="text" placeholder="機能を検索" aria-label="機能を検索" autocomplete="off">
           <div id="search-results"></div>
         </div>
         <div class="topnav-right">
@@ -1324,7 +1326,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <div class="page-head">
           <h2>ランキング</h2>
           <div class="right">
-            <select class="input" id="ranking-metric" style="width:auto;">
+            <select class="input" id="ranking-metric" aria-label="ランキングの並び順" style="width:auto;">
               <option value="total_seconds">累計プレイ時間</option>
               <option value="max_level">最高レベル</option>
               <option value="login_days">ログイン日数</option>
@@ -1495,7 +1497,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
         <div class="card">
           <div class="ini-notice" id="ini-notice"></div>
           <p class="note" style="margin-bottom:12px;">値をクリックすると編集できます。変更はファイルに保存され、サーバー再起動で反映されます。変更前のバックアップが自動生成されます。パスワード系は安全のため値を表示しません。</p>
-          <input class="input input-full" style="margin-bottom:12px;" type="text" id="ini-filter" placeholder="設定名で絞り込み...">
+          <input class="input input-full" style="margin-bottom:12px;" type="text" id="ini-filter" aria-label="設定名で絞り込み" placeholder="設定名で絞り込み...">
           <div class="tbl-wrap">
             <table>
               <thead><tr><th style="width:40%">設定名</th><th>現在値</th></tr></thead>
@@ -1619,7 +1621,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <div class="op-card">
             <div class="op-name">アナウンス</div>
             <p class="op-desc">全プレイヤーにメッセージを送信します。</p>
-            <textarea class="input input-full" id="announce-msg" rows="3" placeholder="メッセージを入力..."></textarea>
+            <textarea class="input input-full" id="announce-msg" aria-label="アナウンスのメッセージ" rows="3" placeholder="メッセージを入力..."></textarea>
             <button class="btn btn-primary btn-sm" id="op-announce">送信</button>
           </div>
           <div class="op-card">
@@ -1630,8 +1632,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <div class="op-card">
             <div class="op-name">シャットダウン</div>
             <p class="op-desc">指定秒数の猶予後にサーバーをシャットダウンします。</p>
-            <input class="input input-full" type="number" id="shutdown-wait" value="60" min="0" max="3600" placeholder="待機秒数">
-            <input class="input input-full" type="text" id="shutdown-msg" placeholder="メッセージ（任意）">
+            <input class="input input-full" type="number" id="shutdown-wait" aria-label="シャットダウンまでの待機秒数" value="60" min="0" max="3600" placeholder="待機秒数">
+            <input class="input input-full" type="text" id="shutdown-msg" aria-label="シャットダウンのメッセージ（任意）" placeholder="メッセージ（任意）">
             <button class="btn btn-warn btn-sm" id="op-shutdown">シャットダウン</button>
           </div>
           <div class="op-card">
@@ -1642,7 +1644,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <div class="op-card">
             <div class="op-name">アンバン</div>
             <p class="op-desc">バン済みプレイヤーの User ID を入力して解除します。</p>
-            <input class="input input-full" type="text" id="unban-userid" placeholder="User ID">
+            <input class="input input-full" type="text" id="unban-userid" aria-label="アンバンする User ID" placeholder="User ID">
             <button class="btn btn-ghost btn-sm" id="op-unban">アンバン実行</button>
           </div>
           <div class="op-card">
@@ -1665,7 +1667,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <p class="note" style="margin-bottom:12px;">再起動したい時刻を選んで追加してください（複数選択可）。<strong>選んだ時刻からゲーム内アナウンス（5分前・1分前・30秒前）が始まり、約5分後にワールド保存のうえ再起動します。</strong>時刻は「予告開始時刻」です。時刻の解釈はサーバーのタイムゾーン（既定 Asia/Tokyo）に従います。</p>
           <div class="hour-grid" id="hour-grid"></div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input class="input" style="width:280px;" type="text" id="sch-label" placeholder="ラベル（省略時は自動生成）">
+            <input class="input" style="width:280px;" type="text" id="sch-label" aria-label="毎日の再起動のラベル" placeholder="ラベル（省略時は自動生成）">
             <button class="btn btn-primary btn-sm" id="sch-add-hour">選択した時刻で追加</button>
             <span class="note" id="hour-selected-note"></span>
           </div>
@@ -1675,8 +1677,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
           <div class="card-title">日時を指定して1回だけ再起動</div>
           <p class="note" style="margin-bottom:10px;">カレンダーから日時を選ぶと、その日時に予告を開始し、約5分後に1回だけ再起動します（成功後は自動削除）。</p>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input class="input" type="datetime-local" id="sch-once-dt">
-            <input class="input" style="width:220px;" type="text" id="sch-once-label" placeholder="ラベル（省略時: 臨時再起動）">
+            <input class="input" type="datetime-local" id="sch-once-dt" aria-label="1回だけ再起動する日時">
+            <input class="input" style="width:220px;" type="text" id="sch-once-label" aria-label="1回だけの再起動のラベル" placeholder="ラベル（省略時: 臨時再起動）">
             <button class="btn btn-primary btn-sm" id="sch-add-once">この日時で追加</button>
           </div>
 
@@ -1684,8 +1686,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
 
           <div class="card-title">cron 式で追加（上級者向け）</div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input class="input" style="width:180px;font-family:var(--mono);" type="text" id="sch-cron" placeholder="0 */6 * * *">
-            <input class="input" style="width:220px;" type="text" id="sch-cron-label" placeholder="ラベル">
+            <input class="input" style="width:180px;font-family:var(--mono);" type="text" id="sch-cron" aria-label="cron 式" placeholder="0 */6 * * *">
+            <input class="input" style="width:220px;" type="text" id="sch-cron-label" aria-label="cron 式の再起動のラベル" placeholder="ラベル">
             <button class="btn btn-ghost btn-sm" id="sch-add-cron">追加</button>
           </div>
           <p class="note" style="margin-top:6px;">書式: 分 時 日 月 曜日。<strong>曜日は数字ではなく mon〜sun で指定してください</strong>（APScheduler では 0=月曜のため、標準 crontab の数字と食い違います）。</p>
@@ -1740,7 +1742,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   <div class="modal">
     <h3 id="player-modal-title"></h3>
     <p class="modal-body" id="player-modal-body"></p>
-    <div class="field"><label>メッセージ（任意）</label><input class="input input-full" type="text" id="player-action-msg" placeholder="理由など"></div>
+    <div class="field"><label for="player-action-msg">メッセージ（任意）</label><input class="input input-full" type="text" id="player-action-msg" placeholder="理由など"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="player-modal-cancel">キャンセル</button>
       <button class="btn btn-err" id="player-modal-ok">実行</button>
@@ -1753,7 +1755,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   <div class="modal">
     <h3>設定を編集</h3>
     <p class="modal-body num" id="ini-modal-key" style="color:var(--accent);"></p>
-    <div class="field"><label>新しい値</label><input class="input input-full" type="text" id="ini-modal-val"></div>
+    <div class="field"><label for="ini-modal-val">新しい値</label><input class="input input-full" type="text" id="ini-modal-val"></div>
     <p class="note">保存後はサーバー再起動で反映されます。変更前のバックアップが自動生成されます。</p>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="ini-modal-cancel">キャンセル</button>
@@ -1765,7 +1767,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
 <div class="overlay hidden" id="data-reset-modal"><form class="modal" id="data-reset-form" role="dialog" aria-modal="true" aria-labelledby="data-reset-title"><h3 id="data-reset-title">収集データをリセット</h3><p class="note" id="data-reset-summary"></p><label class="field">確認のため「リセット」と入力してください<input class="input input-full" id="data-reset-confirm" autocomplete="off" required></label><div class="modal-actions"><button type="button" class="btn btn-ghost" id="data-reset-cancel">キャンセル</button><button type="submit" class="btn btn-err" id="data-reset-submit" disabled>リセットする</button></div></form></div>
 <div class="overlay hidden" id="world-reset-modal"><form class="modal" id="world-reset-form" role="dialog" aria-modal="true" aria-labelledby="world-reset-title"><h3 id="world-reset-title">ワールドをリセット</h3><p class="note">今のワールドを削除して、新しいワールドで始め直します。接続中のプレイヤーは切断されます。削除前のワールドはバックアップ一覧に「ワールドリセット前の自動退避」として残ります。</p><label class="field">確認のため「リセット」と入力してください<input class="input input-full" id="world-reset-confirm" autocomplete="off" required></label><div class="modal-actions"><button type="button" class="btn btn-ghost" id="world-reset-cancel">キャンセル</button><button type="submit" class="btn btn-err" id="world-reset-submit" disabled>リセットする</button></div></form></div>
 <div class="overlay hidden" id="backup-modal"><form class="modal" id="backup-form" role="dialog" aria-modal="true" aria-labelledby="backup-title"><h3 id="backup-title">バックアップを作成</h3><label class="field">名前<input class="input input-full" id="backup-label" required maxlength="80" placeholder="例：アップデート前"></label><label class="field">説明<textarea class="input input-full" id="backup-description" maxlength="500" rows="2" placeholder="このバックアップについて"></textarea></label><label class="field">対象<select class="input input-full" id="backup-scope"><option value="all">設定＋セーブデータ</option><option value="saves">セーブデータのみ</option><option value="config">設定ファイルのみ</option><option value="custom">ファイル・フォルダを指定</option></select></label><label class="field hidden" id="backup-paths-field">相対パス（1行に1件）<textarea class="input input-full" id="backup-paths" rows="3" placeholder="saves/0/ワールドID&#10;config/Engine.ini"></textarea></label><p class="note">稼働中はワールド保存後にコピーします。時点をそろえたバックアップはサーバー停止中に作成してください。</p><div class="modal-actions"><button type="button" class="btn btn-ghost" id="backup-cancel">キャンセル</button><button type="submit" class="btn btn-primary" id="backup-submit">作成する</button></div></form></div>
-<div id="toast-wrap" role="status" aria-live="polite"></div>
+<div id="toast-wrap" role="status" aria-live="polite" aria-atomic="false"></div>
 
 <script>
 "use strict";
@@ -1834,23 +1836,49 @@ function el(tag, opts = {}, children = []) {
 function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
 /* ─── フラッシュバー（AWS コンソール flashbar 風） ──────────────── */
-/* ms を 0 にすると自動では消えない */
-function toast(msg, type = 'info', ms = 4500) {
+const MAX_STICKY_TOASTS = 3;
+let toastReturnFocus = null; /* 通知へ移る前にフォーカスがあった場所 */
+function dismissToast(node) {
+  node.classList.add('m-leaving');
+  node.addEventListener('animationend', () => node.remove(), { once: true });
+  setTimeout(() => node.remove(), 400); // 動きを止める設定のときは animationend が来ない
+}
+function stickyToasts() {
+  return [...document.querySelectorAll('#toast-wrap .toast.sticky:not(.m-leaving)')];
+}
+function closeToast(node) {
+  const hadFocus = node.contains(document.activeElement);
+  dismissToast(node);
+  if (!hadFocus) return;
+  const next = stickyToasts().pop();
+  if (next) next.querySelector('.toast-close').focus();
+  else if (toastReturnFocus?.isConnected) toastReturnFocus.focus();
+}
+/* ms を 0 にすると閉じるまで残る。エラーは読み落とさないよう、既定で残す */
+function toast(msg, type = 'info', ms = type === 'error' ? 0 : 4500) {
   const icons = { success: '✓', error: '✕', info: 'ℹ' };
   const node = el('div', { class: 'toast ' + type }, [
     el('span', { class: 'toast-icon', text: icons[type] || 'ℹ' }),
     el('span', { class: 'toast-msg', text: msg }),
   ]);
+  if (ms <= 0) {
+    // 同じ文言は1つにまとめ、残す数を超えたら古いものから外す
+    const sticky = stickyToasts();
+    const same = sticky.filter(item => item.querySelector('.toast-msg').textContent === node.querySelector('.toast-msg').textContent);
+    const others = sticky.filter(item => !same.includes(item));
+    for (const item of [...same, ...others.slice(0, Math.max(0, others.length - MAX_STICKY_TOASTS + 1))]) item.remove();
+    node.classList.add('sticky');
+    node.append(el('button', { class: 'toast-close', text: '×', attrs: { type: 'button', 'aria-label': '通知を閉じる' }, on: {
+      click: () => closeToast(node),
+      focus: event => { if (event.relatedTarget && !event.relatedTarget.closest('#toast-wrap')) toastReturnFocus = event.relatedTarget; },
+    } }));
+  }
   document.getElementById('toast-wrap').append(node);
   if (ms > 0) {
     // 残り時間の線（motion.css）を表示時間に合わせ、消すときは滑り出してから外す
     node.style.setProperty('--m-life', ms + 'ms');
     node.classList.add('m-timed');
-    setTimeout(() => {
-      node.classList.add('m-leaving');
-      node.addEventListener('animationend', () => node.remove(), { once: true });
-      setTimeout(() => node.remove(), 400); // 動きを止める設定のときは animationend が来ない
-    }, ms);
+    setTimeout(() => dismissToast(node), ms);
   }
 }
 
@@ -3089,17 +3117,27 @@ const COMMANDS = [
   { id: 'broadcast', name: '/Broadcast', desc: '全プレイヤーにメッセージを送信します', type: 'post', endpoint: '/api/server/announce',
     fields: [{ id: 'msg', placeholder: 'メッセージ' }], body: f => ({ message: f.msg }) },
   { id: 'kick', name: '/KickPlayer', desc: '指定したプレイヤーをキックします', type: 'post', endpoint: '/api/server/kick',
-    fields: [{ id: 'uid', placeholder: 'User ID' }, { id: 'reason', placeholder: '理由（任意）' }], body: f => ({ user_id: f.uid, message: f.reason || '' }) },
+    fields: [{ id: 'uid', placeholder: 'User ID' }, { id: 'reason', placeholder: '理由（任意）' }], body: f => ({ user_id: f.uid, message: f.reason || '' }),
+    confirm: f => 'User ID「' + (f.uid || '未入力') + '」のプレイヤーをキックします。よろしいですか？' },
   { id: 'ban', name: '/BanPlayer', desc: '指定したプレイヤーをバンします', type: 'post', endpoint: '/api/server/ban',
-    fields: [{ id: 'uid', placeholder: 'User ID' }, { id: 'reason', placeholder: '理由（任意）' }], body: f => ({ user_id: f.uid, message: f.reason || '' }) },
+    fields: [{ id: 'uid', placeholder: 'User ID' }, { id: 'reason', placeholder: '理由（任意）' }], body: f => ({ user_id: f.uid, message: f.reason || '' }),
+    confirm: f => 'User ID「' + (f.uid || '未入力') + '」のプレイヤーをバンします。よろしいですか？' },
   { id: 'unban', name: '/UnBanPlayer', desc: 'バンを解除します', type: 'post', endpoint: '/api/server/unban',
     fields: [{ id: 'uid', placeholder: 'User ID' }], body: f => ({ user_id: f.uid }) },
   { id: 'save', name: '/Save', desc: 'ワールドデータを保存します', type: 'post', endpoint: '/api/server/save', fields: [] },
   { id: 'shutdown', name: '/Shutdown', desc: '指定秒数後にサーバーをシャットダウンします', type: 'post', endpoint: '/api/server/shutdown',
     fields: [{ id: 'wait', placeholder: '待機秒数（例: 60）' }, { id: 'smsg', placeholder: 'メッセージ（任意）' }],
-    body: f => ({ wait_time: parseInt(f.wait) || 60, message: f.smsg || '' }) },
-  { id: 'stop', name: '/DoExit', desc: 'サーバーを即座に強制停止します（データ損失の危険あり）', type: 'post', endpoint: '/api/server/stop', fields: [], dangerous: true },
+    body: f => ({ wait_time: parseShutdownWait(f.wait), message: f.smsg || '' }),
+    confirm: f => parseShutdownWait(f.wait) + ' 秒後にサーバーをシャットダウンします。よろしいですか？' },
+  { id: 'stop', name: '/DoExit', desc: 'サーバーを即座に強制停止します（データ損失の危険あり）', type: 'post', endpoint: '/api/server/stop', fields: [], dangerous: true,
+    confirm: () => 'サーバーを即座に強制停止します。未保存データは失われます。' },
 ];
+
+/* 0 は「すぐに停止」として通し、空欄・数字以外・負の値だけを既定の 60 秒にする */
+function parseShutdownWait(value) {
+  const seconds = parseInt(value, 10);
+  return seconds >= 0 ? seconds : 60;
+}
 
 function buildCommandList() {
   const wrap = document.getElementById('cmd-list');
@@ -3108,7 +3146,7 @@ function buildCommandList() {
     const inputs = {};
     const formChildren = [];
     for (const f of cmd.fields) {
-      const input = el('input', { class: 'input', attrs: { type: 'text', placeholder: f.placeholder } });
+      const input = el('input', { class: 'input', attrs: { type: 'text', placeholder: f.placeholder, 'aria-label': cmd.name + ' の ' + f.placeholder } });
       inputs[f.id] = input;
       formChildren.push(input);
     }
@@ -3128,7 +3166,15 @@ function buildCommandList() {
   }
 }
 
-async function runCmd(cmd, inputs, resultBox) {
+function runCmd(cmd, inputs, resultBox) {
+  /* 確認画面に出した内容をそのまま送るよう、入力値はここで取っておく */
+  const fields = {};
+  for (const [k, input] of Object.entries(inputs)) fields[k] = input.value;
+  if (cmd.confirm) openModal(cmd.name + ' を実行', cmd.confirm(fields), () => execCmd(cmd, fields, resultBox));
+  else execCmd(cmd, fields, resultBox);
+}
+
+async function execCmd(cmd, fields, resultBox) {
   resultBox.style.display = 'none';
   resultBox.className = 'cmd-result';
   try {
@@ -3136,9 +3182,6 @@ async function runCmd(cmd, inputs, resultBox) {
     if (cmd.type === 'get') {
       result = await api('GET', cmd.endpoint);
     } else {
-      const fields = {};
-      for (const [k, input] of Object.entries(inputs)) fields[k] = input.value;
-      if (cmd.dangerous && !confirm(cmd.name + ' を実行しますか？')) return;
       result = await api('POST', cmd.endpoint, cmd.body ? cmd.body(fields) : undefined);
     }
     resultBox.classList.add('ok');
@@ -3352,8 +3395,7 @@ function openWorldReset() {
   const input = document.getElementById('world-reset-confirm');
   input.value = '';
   document.getElementById('world-reset-submit').disabled = true;
-  document.getElementById('world-reset-modal').classList.remove('hidden');
-  input.focus();
+  document.getElementById('world-reset-modal').classList.remove('hidden'); /* フォーカスは installModalAccessibility が移す */
 }
 
 async function submitWorldReset(event) {
@@ -3393,8 +3435,7 @@ function openDataReset() {
   const input = document.getElementById('data-reset-confirm');
   input.value = '';
   document.getElementById('data-reset-submit').disabled = true;
-  document.getElementById('data-reset-modal').classList.remove('hidden');
-  input.focus();
+  document.getElementById('data-reset-modal').classList.remove('hidden'); /* フォーカスは installModalAccessibility が移す */
 }
 
 async function submitDataReset(event) {
@@ -3840,6 +3881,7 @@ function appendLog(text) {
     : String(text).startsWith('[') ? ['sys']
     : null;
   appendLogQueue.push([text, extra]);
+  if (appendLogQueue.length > MAX_LOG) appendLogQueue.shift(); /* 表示できる件数を超えた古い行は持たない */
   /* ログタブが表示中の場合のみ rAF で即反映。非表示中はキューに溜めるだけ。 */
   if (!appendLogPending && document.getElementById('tab-logs').classList.contains('active')) {
     appendLogPending = true;
@@ -4155,6 +4197,7 @@ function renderSearch(q) {
 }
 searchInput.addEventListener('input', e => renderSearch(e.target.value));
 searchInput.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return; /* 日本語変換の確定・取り消しでは動かさない（229 は Safari 用） */
   if (e.key === 'Enter') { const first = searchResults.querySelector('.sr-item'); if (first) first.click(); }
   else if (e.key === 'Escape') { searchResults.classList.remove('open'); searchInput.blur(); }
 });

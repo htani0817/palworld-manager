@@ -10,7 +10,8 @@ function setup() {
   const node = () => ({
     children: [], value: '', textContent: '', disabled: false, className: '',
     append(...items) { this.children.push(...items); },
-    setAttribute() {}, addEventListener() {}, querySelectorAll() { return []; },
+    attrs: {}, setAttribute(name, value) { this.attrs[name] = value; }, getAttribute(name) { return this.attrs[name] ?? null; },
+    addEventListener() {}, querySelectorAll() { return []; }, contains() { return false; },
     classList: {toggle() {}, add() {}, remove() {}},
   });
   const context = vm.createContext({
@@ -107,4 +108,69 @@ test('遅れて開いたファイルが最後に選んだタブを奪わない',
   responses[0]({path:'config/Engine.ini',content:'engine',revision:'engine'}); await older;
   assert.equal(run('workspace.activeEditor'), 'config/Game.ini');
   assert.equal(run('workspace.editors.size'), 2);
+});
+
+// index.html のインラインスクリプトから、名前の付いた範囲だけを取り出して動かす。
+function indexSource(from, to) {
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/\r\n/g, '\n');
+  const start = html.indexOf(from), end = html.indexOf(to, start);
+  assert.ok(start >= 0 && end > start, from + ' が見つからない');
+  return html.slice(start, end);
+}
+
+test('一覧を描き直しても、同じ項目へフォーカスを戻す', () => {
+  const {run, context, nodes} = setup();
+  const focused = [];
+  const item = (key, generation) => ({getAttribute: () => key, focus() { focused.push(generation + ':' + key); }});
+  const list = run(`wsNode('list')`);
+  let items = [item('a', '前'), item('b', '前')];
+  list.contains = target => items.includes(target);
+  list.querySelectorAll = () => items;
+  context.redraw = () => { items = [item('a', '後'), item('b', '後')]; };
+  context.document.activeElement = items[1];
+  run(`redrawKeepingFocus(wsNode('list'), redraw)`);
+  assert.deepEqual(focused, ['後:b']);
+  context.document.activeElement = nodes.get('editor-content');
+  run(`redrawKeepingFocus(wsNode('list'), redraw)`);
+  assert.deepEqual(focused, ['後:b'], '一覧の外にあるフォーカスは動かさない');
+});
+
+test('モーダルを閉じると、開く前の場所へフォーカスを戻す', () => {
+  const {run, context, nodes} = setup();
+  let notify, hidden = true;
+  const place = name => ({name, isConnected: true, focus() { context.document.activeElement = this; }});
+  const opener = place('開いたボタン'), first = place('最初の欄'), other = place('モーダル内の別の欄');
+  const modal = {setAttribute() {}, hasAttribute: () => true, querySelector: () => first};
+  const overlay = {querySelector: () => modal, addEventListener() {}, classList: {contains: () => hidden}};
+  context.MutationObserver = class { constructor(callback) { notify = callback; } observe() {} };
+  context.document.querySelectorAll = () => [overlay];
+  context.document.querySelector = () => hidden ? null : overlay;
+  run('installModalAccessibility()');
+  context.document.activeElement = opener;
+  hidden = false; notify();
+  assert.equal(context.document.activeElement, first);
+  assert.equal(nodes.get('app').inert, true);
+  other.focus(); notify(); // 開いたまま、開閉と関係のない class が変わった場合
+  assert.equal(context.document.activeElement, other);
+  hidden = true; notify();
+  assert.equal(context.document.activeElement, opener);
+  assert.equal(nodes.get('app').inert, false);
+});
+
+test('ログ画面を開いていない間も、待ち行列は最大件数を超えない', () => {
+  const context = vm.createContext({MAX_LOG: 1000, document: {getElementById: () => ({classList: {contains: () => false}})}});
+  vm.runInContext(indexSource('let appendLogQueue = [];', 'function clearLogs()'), context);
+  vm.runInContext(`for (let i = 0; i < 2500; i++) appendLog('line ' + i)`, context);
+  assert.equal(vm.runInContext('appendLogQueue.length', context), 1000);
+  assert.equal(vm.runInContext('appendLogQueue[0][0]', context), 'line 1500');
+  assert.equal(vm.runInContext('appendLogQueue[999][0]', context), 'line 2499');
+});
+
+test('影響の大きいコマンドは確認を挟み、待機0秒を60秒に変えない', () => {
+  const context = vm.createContext({});
+  vm.runInContext(indexSource('const COMMANDS = [', 'function buildCommandList()') + `
+    globalThis.confirmed = COMMANDS.filter(cmd => cmd.confirm).map(cmd => cmd.id).join();
+    globalThis.waits = ['0', '', 'abc', '-5', '90'].map(wait => COMMANDS.find(cmd => cmd.id === 'shutdown').body({wait}).wait_time).join();`, context);
+  assert.equal(context.confirmed, 'kick,ban,shutdown,stop');
+  assert.equal(context.waits, '0,60,60,60,90');
 });
