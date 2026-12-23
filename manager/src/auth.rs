@@ -45,6 +45,22 @@ impl AuthState {
     pub fn remove(&self, token: &str) {
         self.sessions.lock().unwrap().remove(token);
     }
+    /// ログインの照合を始める前に 1 回分を数え、その接続元の回数を返す。上限に達していたら None。
+    /// 照合のあとに数えると、同時に送られた分が全部通ってしまう。
+    fn begin_attempt(&self, ip: &str) -> Option<u32> {
+        let mut f = self.failures.lock().unwrap();
+        f.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
+        let e = f.entry(ip.to_string()).or_insert((0, Instant::now()));
+        if e.0 >= MAX_FAILURES {
+            return None;
+        }
+        *e = (e.0 + 1, Instant::now());
+        Some(e.0)
+    }
+    /// ログインできた接続元の回数を消す。
+    fn clear_attempts(&self, ip: &str) {
+        self.failures.lock().unwrap().remove(ip);
+    }
     /// パスワード変更時など、すべてのセッションを無効にする（except は残す）。
     pub fn clear_except(&self, except: Option<&str>) {
         let mut s = self.sessions.lock().unwrap();
@@ -90,16 +106,24 @@ pub fn session_token(headers: &HeaderMap) -> Option<String> {
     None
 }
 
-pub fn session_cookie(token: &str) -> HeaderValue {
-    HeaderValue::from_str(&format!(
-        "{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
-        SESSION_TTL.as_secs()
-    ))
-    .unwrap()
+/// 利用者が https で開いているか。nginx が渡す X-Forwarded-Proto で見る。
+/// 偽の値を送られても、送った本人の cookie に Secure が付くだけで、ほかの人には影響しない。
+pub fn is_https(headers: &HeaderMap) -> bool {
+    headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()).is_some_and(|s| s.trim().eq_ignore_ascii_case("https"))
 }
 
-fn clear_cookie() -> HeaderValue {
-    HeaderValue::from_str(&format!("{COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")).unwrap()
+fn cookie(value: &str, max_age: u64, https: bool) -> HeaderValue {
+    // LAN から http で開くときに Secure を付けると、ブラウザーが cookie を捨ててログインできない
+    let secure = if https { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!("{COOKIE_NAME}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}")).unwrap()
+}
+
+pub fn session_cookie(token: &str, https: bool) -> HeaderValue {
+    cookie(token, SESSION_TTL.as_secs(), https)
+}
+
+fn clear_cookie(https: bool) -> HeaderValue {
+    cookie("", 0, https)
 }
 
 fn client_ip(headers: &HeaderMap) -> String {
@@ -117,20 +141,24 @@ pub fn is_authenticated(app: &App, headers: &HeaderMap) -> bool {
 
 // ── ミドルウェア ─────────────────────────────────────────────────
 
-/// 書き込み系のリクエストは、管理画面と同じ接続先から来たものだけ通す（CSRF 対策）。
+/// 管理画面と同じ接続先から来たリクエストか。Origin の無いもの（curl など）は通す。
+fn is_same_origin(h: &HeaderMap) -> bool {
+    if h.get("sec-fetch-site").and_then(|v| v.to_str().ok()) == Some("cross-site") {
+        return false;
+    }
+    let Some(origin) = h.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else { return true };
+    let origin_host = origin.split("://").nth(1).unwrap_or("");
+    let host = h.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+    !origin_host.is_empty() && origin_host.eq_ignore_ascii_case(host)
+}
+
+/// 書き込み系のリクエストと WebSocket は、管理画面と同じ接続先から来たものだけ通す。
+/// WebSocket は GET で始まり、ブラウザーの同一オリジン制限も効かないので、ここで確かめる。
 pub async fn origin_guard(req: Request, next: Next) -> Response {
-    if !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
-        let h = req.headers();
-        if h.get("sec-fetch-site").and_then(|v| v.to_str().ok()) == Some("cross-site") {
-            return ApiError::new(403, "管理画面と同じ接続先から操作してください").into_response();
-        }
-        if let Some(origin) = h.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
-            let origin_host = origin.split("://").nth(1).unwrap_or("");
-            let host = h.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
-            if origin == "null" || !origin_host.eq_ignore_ascii_case(host) {
-                return ApiError::new(403, "管理画面と同じ接続先から操作してください").into_response();
-            }
-        }
+    let read_only = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
+    let checked = !read_only || req.uri().path().starts_with("/ws/");
+    if checked && !is_same_origin(req.headers()) {
+        return ApiError::new(403, "管理画面と同じ接続先から操作してください").into_response();
     }
     next.run(req).await
 }
@@ -177,33 +205,27 @@ pub struct LoginReq {
 }
 
 pub async fn login(State(app): State<App>, headers: HeaderMap, JsonBody(req): JsonBody<LoginReq>) -> ApiResult<Response> {
-    let ip = client_ip(&headers);
-    {
-        let mut f = app.auth.failures.lock().unwrap();
-        f.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
-        if let Some((n, _)) = f.get(&ip) {
-            if *n >= MAX_FAILURES {
-                return Err(ApiError::new(429, "ログインの失敗が続いたため、1分ほど待ってからやり直してください"));
-            }
-        }
-    }
     let hash = app.config().password_hash.clone();
     if hash.is_empty() {
         return Err(ApiError::new(409, "初期設定が終わっていません"));
     }
+    let ip = client_ip(&headers);
+    let Some(count) = app.auth.begin_attempt(&ip) else {
+        return Err(ApiError::new(429, "ログインの失敗が続いたため、1分ほど待ってからやり直してください"));
+    };
     let pw = req.password;
     let ok = tokio::task::spawn_blocking(move || verify_password(&pw, &hash)).await.unwrap_or(false);
     if !ok {
-        let mut f = app.auth.failures.lock().unwrap();
-        let e = f.entry(ip).or_insert((0, Instant::now()));
-        e.0 += 1;
-        e.1 = Instant::now();
+        tracing::warn!("ログインに失敗しました（接続元 {ip}、{count} 回目）");
+        if count >= MAX_FAILURES {
+            tracing::warn!("失敗が続いたため、接続元 {ip} のログインを {} 秒止めます", LOCKOUT.as_secs());
+        }
         return Err(ApiError::new(401, "パスワードが違います"));
     }
-    app.auth.failures.lock().unwrap().remove(&ip);
+    app.auth.clear_attempts(&ip);
     let token = app.auth.create_session();
     let mut res = util::json_no_store(StatusCode::OK, json!({ "result": "ok" }));
-    res.headers_mut().insert(header::SET_COOKIE, session_cookie(&token));
+    res.headers_mut().insert(header::SET_COOKIE, session_cookie(&token, is_https(&headers)));
     Ok(res)
 }
 
@@ -212,7 +234,7 @@ pub async fn logout(State(app): State<App>, headers: HeaderMap) -> Response {
         app.auth.remove(&t);
     }
     let mut res = util::json_no_store(StatusCode::OK, json!({ "result": "ok" }));
-    res.headers_mut().insert(header::SET_COOKIE, clear_cookie());
+    res.headers_mut().insert(header::SET_COOKIE, clear_cookie(is_https(&headers)));
     res
 }
 
@@ -226,6 +248,43 @@ mod tests {
         assert!(is_private_asset("/assets/diagram.webp"));
         assert!(!is_private_asset("/assets/worldmap.png"));
         assert!(!is_private_asset("/assets/diagram.png.bak"));
+    }
+
+    fn headers(items: &[(&'static str, &str)]) -> HeaderMap {
+        items.iter().map(|(k, v)| (header::HeaderName::from_static(k), HeaderValue::from_str(v).unwrap())).collect()
+    }
+
+    #[test]
+    fn cookie_is_secure_only_over_https() {
+        assert!(is_https(&headers(&[("x-forwarded-proto", "https")])));
+        assert!(!is_https(&headers(&[("x-forwarded-proto", "http")])));
+        assert!(!is_https(&HeaderMap::new()));
+        for (https, value) in [(true, session_cookie("t", true)), (true, clear_cookie(true)), (false, session_cookie("t", false)), (false, clear_cookie(false))] {
+            assert_eq!(value.to_str().unwrap().contains("; Secure"), https);
+        }
+    }
+
+    #[test]
+    fn origin_must_match_host() {
+        let host = ("host", "pal.example.com");
+        assert!(is_same_origin(&headers(&[host])));
+        assert!(is_same_origin(&headers(&[host, ("origin", "https://pal.example.com")])));
+        assert!(!is_same_origin(&headers(&[host, ("origin", "https://other.example.com")])));
+        assert!(!is_same_origin(&headers(&[host, ("origin", "null")])));
+        assert!(!is_same_origin(&headers(&[host, ("sec-fetch-site", "cross-site")])));
+        // ポートが違えば別の接続先
+        assert!(!is_same_origin(&headers(&[("host", "192.0.2.1:8080"), ("origin", "http://192.0.2.1:3000")])));
+    }
+
+    #[test]
+    fn attempts_are_counted_before_the_password_check() {
+        let auth = AuthState::default();
+        // 照合の結果を待たずに続けて送っても、上限までしか始められない
+        let started = (0..20).filter(|_| auth.begin_attempt("192.0.2.1").is_some()).count();
+        assert_eq!(started, MAX_FAILURES as usize);
+        assert_eq!(auth.begin_attempt("192.0.2.2"), Some(1));
+        auth.clear_attempts("192.0.2.1");
+        assert_eq!(auth.begin_attempt("192.0.2.1"), Some(1));
     }
 
     #[test]

@@ -999,8 +999,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
-<link rel="stylesheet" href="/ui/workspace.css?v=1.0.1">
-<link rel="stylesheet" href="/ui/motion.css?v=1.0.1">
+<link rel="stylesheet" href="/ui/workspace.css?v=1.0.2">
+<link rel="stylesheet" href="/ui/motion.css?v=1.0.2">
 </head>
 <body>
 
@@ -1803,12 +1803,14 @@ function goLogin() {
   leavingToLogin = true;
   location.replace('login.html');
 }
+/* Cloudflare Access などの前段のログインが切れたとき、ログイン画面への転送ではなく 401 を返してもらう */
+const XHR_HEADER = { 'X-Requested-With': 'XMLHttpRequest' };
 async function api(method, path, body) {
   const opts = {
     method,
     cache: 'no-store',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...XHR_HEADER, 'Content-Type': 'application/json' },
   };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(API + path, opts);
@@ -2421,7 +2423,7 @@ async function exportRankingCsv() {
   try {
     const response = await fetch(
       API + '/api/ranking/export.csv?metric=' + encodeURIComponent(metric),
-      { method: 'GET', cache: 'no-store', credentials: 'same-origin' }
+      { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: XHR_HEADER }
     );
     if (response.status === 401) { goLogin(); return; }
     if (!response.ok) {
@@ -3806,11 +3808,14 @@ function toggleLogConnect() {
     connectLog();
   }
 }
+let lastLogAt = 0; /* 最後にログを受け取った時刻 */
 function connectLog() {
   if (ws) return;
   setLogState('connecting');
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const sock = new WebSocket(proto + '//' + location.host + '/ws/logs');
+  /* つなぎ直すときは続きから受け取る（同じ行を二重に出さない） */
+  const resume = lastLogAt ? '?resume_ms=' + Math.max(0, Date.now() - lastLogAt) : '';
+  const sock = new WebSocket(proto + '//' + location.host + '/ws/logs' + resume);
   ws = sock;
   sock.onopen = () => {
     /* 自分が現役でなければ即閉じる（競合対策） */
@@ -3818,7 +3823,11 @@ function connectLog() {
     setLogState('connected');
   };
   /* 1 本の WS をログタブのターミナルとダッシュボードのイベントログで共有する */
-  sock.onmessage = e => { appendLog(e.data); pushEventLog(e.data); };
+  sock.onmessage = e => {
+    /* manager からの知らせ（接続成功など）はログの続きの目印にしない */
+    if (!/^\[(接続成功|情報|エラー)\] /.test(e.data)) lastLogAt = Date.now();
+    appendLog(e.data); pushEventLog(e.data);
+  };
   sock.onclose = sock.onerror = () => {
     /* 自分が現役のときだけグローバルを null にする */
     if (ws === sock) ws = null;
@@ -4211,7 +4220,7 @@ applyTheme(localStorage.getItem(THEME_KEY) || 'light');
 
 /* ─── 初期化 ─────────────────────────────────────────────────────── */
 document.getElementById('logout-btn').addEventListener('click', async () => {
-  try { await fetch(API + '/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch(e) { /* 失敗してもログイン画面へ */ }
+  try { await fetch(API + '/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: XHR_HEADER }); } catch(e) { /* 失敗してもログイン画面へ */ }
   location.replace('login.html');
 });
 
@@ -4219,7 +4228,8 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
 async function bootApp() {
   let reachable = true;
   try {
-    const res = await fetch(API + '/api/auth/state', { cache: 'no-store', credentials: 'same-origin' });
+    const res = await fetch(API + '/api/auth/state', { cache: 'no-store', credentials: 'same-origin', headers: XHR_HEADER });
+    if (res.status === 401) { goLogin(); return; }
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const s = await res.json();
     if (!s.setup_completed) { location.replace('setup.html'); return; }
@@ -4239,7 +4249,7 @@ async function bootApp() {
 }
 document.addEventListener('DOMContentLoaded', bootApp);
 </script>
-<script src="/ui/workspace.js?v=1.0.1"></script>
-<script src="/ui/motion.js?v=1.0.1"></script>
+<script src="/ui/workspace.js?v=1.0.2"></script>
+<script src="/ui/motion.js?v=1.0.2"></script>
 </body>
 </html>

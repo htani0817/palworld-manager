@@ -1,6 +1,6 @@
 [package]
 name = "palworld-manager"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 description = "Palworld 専用サーバーの管理画面（Ubuntu Server 26.04 LTS 向け）"
 license = "MIT"
