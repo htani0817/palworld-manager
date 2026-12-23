@@ -449,7 +449,7 @@ pub struct SetupReq {
     server_args: Option<String>,
 }
 
-pub async fn setup(State(app): State<App>, JsonBody(req): JsonBody<SetupReq>) -> Result<Response, ApiError> {
+pub async fn setup(State(app): State<App>, headers: HeaderMap, JsonBody(req): JsonBody<SetupReq>) -> Result<Response, ApiError> {
     let no_store = |e: ApiError| e.no_store();
     let _g = app.install.setup_lock.lock().await;
     if app.config().setup_completed() {
@@ -514,7 +514,7 @@ pub async fn setup(State(app): State<App>, JsonBody(req): JsonBody<SetupReq>) ->
         StatusCode::OK,
         json!({ "result": "ok", "install": app.install.snapshot(), "install_error": install_error }),
     );
-    res.headers_mut().insert(header::SET_COOKIE, auth::session_cookie(&token));
+    res.headers_mut().insert(header::SET_COOKIE, auth::session_cookie(&token, auth::is_https(&headers)));
     Ok(res)
 }
 

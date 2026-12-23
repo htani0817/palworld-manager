@@ -5,7 +5,8 @@ document.documentElement.dataset.theme = localStorage.getItem('pal_theme') || 'l
 
 /** API を呼ぶ。失敗したら detail を message にした Error を投げる（status 付き） */
 async function pmApi(method, path, body) {
-  const opts = { method, cache: 'no-store', credentials: 'same-origin', headers: {} };
+  // Cloudflare Access などの前段のログインが切れたとき、ログイン画面への転送ではなく 401 を返してもらう
+  const opts = { method, cache: 'no-store', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
@@ -22,6 +23,12 @@ async function pmApi(method, path, body) {
   if ([502, 503, 504].includes(res.status) && !data.detail) {
     // nginx まで届いたが、その先の manager に中継できなかった（manager 自身の 502 には detail がある）
     const err = new Error('manager に届きません（HTTP ' + res.status + '）。サーバーで systemctl status palworld-manager と /var/log/nginx/error.log を確かめてください');
+    err.status = res.status;
+    throw err;
+  }
+  if (res.status === 401 && !data.detail) {
+    // manager 自身の 401 には detail がある。無ければ前段の認証が返したもの
+    const err = new Error('Cloudflare Access など、手前のログインが切れています。このページを読み込み直してください');
     err.status = res.status;
     throw err;
   }
