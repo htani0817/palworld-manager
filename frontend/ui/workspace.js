@@ -3,7 +3,7 @@
 let workspaceStatusAt = 0;
 const workspace = {
   directory: 'config', editors: new Map(), activeEditor: null,
-  backupId: null, backups: [], backupBusy: false, fileRequest: 0, detailRequest: 0,
+  backupId: null, backups: [], backupBusy: false, backupPick: null, backupPickLast: null, fileRequest: 0, detailRequest: 0,
   jobBusy: false, lastJob: null, scheduleLoaded: false, iniCategory: 'all',
   editorIntent: 0, editorRequests: new Map(),
 };
@@ -13,11 +13,13 @@ function workspaceButton(label, action, cls = 'btn btn-ghost btn-sm') {
   return el('button', {text: label, class: cls, attrs: {type: 'button'}, on: {click: action}});
 }
 
-/* 一覧を作り直すとフォーカスが消えるため、中にあったときは同じ data-focus-key の項目へ戻す */
+/* 一覧を作り直すとスクロール位置とフォーカスが消えるため、位置を戻し、フォーカスが中にあったときは同じ data-focus-key の項目へ戻す */
 function redrawKeepingFocus(container, draw) {
   const active = document.activeElement;
   const key = active && container.contains(active) ? active.getAttribute('data-focus-key') : null;
+  const top = container.scrollTop;
   draw();
+  container.scrollTop = top;
   if (key === null) return;
   const next = [...container.querySelectorAll('[data-focus-key]')].find(item => item.getAttribute('data-focus-key') === key);
   if (next) next.focus({preventScroll: true});
@@ -71,6 +73,10 @@ function initWorkspace() {
   wsNode('backup-scope').addEventListener('change', () => wsNode('backup-paths-field').classList.toggle('hidden', wsNode('backup-scope').value !== 'custom'));
   wsNode('backup-form').addEventListener('submit', createWorkspaceBackup);
   wsNode('backup-refresh').addEventListener('click', () => { loadBackups(); loadBackupSchedule(); refreshBackupJob(); });
+  wsNode('backup-pick-start').addEventListener('click', () => setBackupPicking(true));
+  wsNode('backup-pick-cancel').addEventListener('click', () => setBackupPicking(false));
+  wsNode('backup-pick-all').addEventListener('click', toggleAllBackups);
+  wsNode('backup-pick-delete').addEventListener('click', confirmPickedBackups);
   wsNode('backup-schedule-form').addEventListener('submit', saveBackupSchedule);
   wsNode('backup-frequency').addEventListener('change', () => {
     if (wsNode('backup-frequency').value !== 'custom') wsNode('backup-cron').value = wsNode('backup-frequency').value;
@@ -257,6 +263,8 @@ async function saveWorkspaceFile() {
 async function loadBackups() {
   try {
     const data = await api('GET', '/api/backups'); workspace.backups = data.backups;
+    // なくなったバックアップは選択からも外す
+    if (workspace.backupPick) workspace.backupPick = new Set(pickableBackups().filter(id => workspace.backupPick.has(id)));
     renderBackups();
     if (workspace.backupId && workspace.backups.some(item => item.id === workspace.backupId)) showBackup(workspace.backupId);
     else if (workspace.backups.length && !workspace.backups[0].invalid) showBackup(workspace.backups[0].id);
@@ -270,16 +278,78 @@ async function loadBackups() {
 
 function renderBackups() {
   redrawKeepingFocus(wsNode('backup-list'), drawBackupList);
+  renderBackupTools();
+}
+
+/* 複数選択：backupPick は選択中の id の Set。選択モードでないときは null */
+function pickableBackups() {
+  return workspace.backups.map(item => item.id).filter(id => /^[0-9a-f]{32}$/.test(id));
+}
+
+function setBackupPicking(on) {
+  workspace.backupPick = on ? new Set() : null; workspace.backupPickLast = null;
+  renderBackups();
+  wsNode(on ? 'backup-pick-all' : 'backup-pick-start').focus(); // 押したボタンは隠れるので、フォーカスを移す
+}
+
+function renderBackupTools() {
+  const pick = workspace.backupPick, all = pickableBackups();
+  wsNode('backup-pick-start').classList.toggle('hidden', !!pick);
+  wsNode('backup-pick-start').disabled = !all.length;
+  wsNode('backup-pick-bar').classList.toggle('hidden', !pick);
+  if (!pick) return;
+  wsNode('backup-pick-count').textContent = pick.size + ' 件を選択中';
+  wsNode('backup-pick-all').textContent = all.length && pick.size === all.length ? 'すべて解除' : 'すべて選択';
+  wsNode('backup-pick-all').disabled = !all.length;
+  wsNode('backup-pick-delete').disabled = !pick.size || workspace.backupBusy;
+}
+
+/* Shift を押しながら選ぶと、直前に選んだ項目からの範囲をまとめて同じ状態にする */
+function pickBackup(id, range) {
+  const pick = workspace.backupPick, all = pickableBackups(), on = !pick.has(id);
+  const from = range ? all.indexOf(workspace.backupPickLast) : -1, to = all.indexOf(id);
+  const ids = from < 0 ? [id] : all.slice(Math.min(from, to), Math.max(from, to) + 1);
+  ids.forEach(item => { if (on) pick.add(item); else pick.delete(item); });
+  workspace.backupPickLast = id;
+  renderBackups();
+}
+
+function toggleAllBackups() {
+  const all = pickableBackups();
+  workspace.backupPick = new Set(workspace.backupPick.size === all.length ? [] : all);
+  renderBackups();
+}
+
+function confirmPickedBackups() {
+  if (!workspace.backupPick?.size || workspace.backupBusy) return;
+  const ids = [...workspace.backupPick];
+  const bytes = workspace.backups.reduce((sum, item) => sum + (workspace.backupPick.has(item.id) ? item.archive_bytes || 0 : 0), 0);
+  openModal('バックアップをまとめて削除', '選択した ' + ids.length + ' 件（合計 ' + formatBytes(bytes) + '）をバックアップ用ごみ箱に移動しますか？', () => deletePickedBackups(ids));
+}
+
+async function deletePickedBackups(ids) {
+  try {
+    const {trashed, failed} = await api('POST', '/api/backups/delete', {ids});
+    if (trashed.includes(workspace.backupId)) workspace.backupId = null;
+    if (failed.length) workspace.backupPick = new Set(failed.map(item => item.id)); // 残った分は選んだままにする
+    else setBackupPicking(false);
+    await loadBackups();
+    if (trashed.length) toast(trashed.length + ' 件をごみ箱へ移動しました', 'success');
+    if (failed.length) toast(failed.length + ' 件は削除できませんでした: ' + failed[0].detail, 'error');
+  } catch (error) { toast(error.message, 'error'); }
 }
 
 function drawBackupList() {
-  const list = wsNode('backup-list'); clear(list);
+  const list = wsNode('backup-list'), pick = workspace.backupPick, pickable = new Set(pickableBackups()); clear(list);
   workspace.backups.forEach(backup => {
-    const button = el('button', {class: 'backup-item' + (backup.id === workspace.backupId ? ' selected' : ''), attrs: {type: 'button', 'data-focus-key': backup.id}, on: {click: () => showBackup(backup.id)}}, [
+    const picked = !!pick && pick.has(backup.id), attrs = {type: 'button', 'data-focus-key': backup.id};
+    if (pick) attrs['aria-pressed'] = String(picked);
+    const state = pick ? ' picking' + (picked ? ' picked' : '') : backup.id === workspace.backupId ? ' selected' : '';
+    const button = el('button', {class: 'backup-item' + state, attrs, on: {click: event => workspace.backupPick ? pickBackup(backup.id, event.shiftKey) : showBackup(backup.id)}}, [
       el('strong', {text: backup.label}), el('small', {text: backup.invalid ? 'ファイルを確認してください' : formatBytes(backup.archive_bytes) + ' · ' + backup.file_count + ' ファイル'}),
       backup.created_at ? el('small', {text: new Date(backup.created_at).toLocaleString('ja-JP')}) : null,
     ]);
-    button.disabled = !!backup.invalid; list.append(button);
+    button.disabled = pick ? !pickable.has(backup.id) : !!backup.invalid; list.append(button); // 読み取れないものも削除はできる
   });
   if (!workspace.backups.length) list.append(el('p', {class: 'note', text: 'バックアップはまだありません。'}));
 }
@@ -336,6 +406,7 @@ function renderBackupJob(job, submitted = false) {
   workspace.backupBusy = !!job && ['queued', 'running'].includes(job.state);
   wsNode('backup-new').disabled = workspace.backupBusy;
   document.querySelectorAll('#backup-detail .backup-actions button').forEach(button => { button.disabled = workspace.backupBusy; });
+  renderBackupTools();
   wsNode('backup-job').className = 'backup-job' + (!job ? ' hidden' : job.state === 'failed' ? ' failed' : workspace.backupBusy ? ' busy' : '');
   wsNode('backup-job').textContent = job ? (workspace.backupBusy ? '◌ ' : job.state === 'completed' ? '✓ ' : '！ ') + job.message : '';
   if (job && (previous || submitted) && !workspace.backupBusy) {
