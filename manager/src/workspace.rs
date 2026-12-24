@@ -752,31 +752,27 @@ fn restore_staged(roots: &Roots, id: &str, entries: &[Value], label: &str, stage
     }))
 }
 
-fn move_to_trash(roots: &Roots, id: &str) -> FResult<Value> {
+/// バックアップを完全に消す（ごみ箱は無く、元に戻せない）。
+fn delete_archive(roots: &Roots, id: &str) -> FResult<Value> {
     let path = roots.archive_path(id)?;
     if !path.exists() {
         return Err(FileError::NotFound);
     }
-    let trash = roots.storage()?.join("trash");
-    if trash.is_symlink() {
-        return rule("ごみ箱にリンクは利用できません");
-    }
-    create_private_dir(&trash)?;
-    std::fs::rename(&path, trash.join(format!("{id}.zip")))?;
-    Ok(json!({ "result": "trashed", "id": id }))
+    std::fs::remove_file(&path)?;
+    Ok(json!({ "result": "deleted", "id": id }))
 }
 
-/// まとめてごみ箱へ移す。1 件の失敗で止めず、移せた分と失敗した分を返す。
-fn move_many_to_trash(roots: &Roots, ids: &[String]) -> Value {
+/// まとめて完全に消す。1 件の失敗で止めず、消せた分と失敗した分を返す。
+fn delete_many(roots: &Roots, ids: &[String]) -> Value {
     let mut seen = HashSet::new();
-    let (mut trashed, mut failed) = (Vec::new(), Vec::new());
+    let (mut deleted, mut failed) = (Vec::new(), Vec::new());
     for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
-        match move_to_trash(roots, id) {
-            Ok(_) => trashed.push(json!(id)),
+        match delete_archive(roots, id) {
+            Ok(_) => deleted.push(json!(id)),
             Err(e) => failed.push(json!({ "id": id, "detail": e.message() })),
         }
     }
-    json!({ "trashed": trashed, "failed": failed })
+    json!({ "deleted": deleted, "failed": failed })
 }
 
 // ---- 定期バックアップの設定 ----
@@ -1322,7 +1318,7 @@ pub async fn reset_world_api(State(app): State<App>, JsonBody(req): JsonBody<Res
 pub async fn delete_backup(State(app): State<App>, UrlPath(id): UrlPath<String>) -> Result<Response, ApiError> {
     let _guard = app.ops.exclusive().await.map_err(ApiError::no_store)?;
     let roots = roots_of(&app);
-    blocking(move || move_to_trash(&roots, &id)).await.map(ok).map_err(|e| e.to_api())
+    blocking(move || delete_archive(&roots, &id)).await.map(ok).map_err(|e| e.to_api())
 }
 
 #[derive(Deserialize)]
@@ -1336,7 +1332,7 @@ pub async fn delete_backups(State(app): State<App>, JsonBody(req): JsonBody<Dele
     }
     let _guard = app.ops.exclusive().await.map_err(ApiError::no_store)?;
     let roots = roots_of(&app);
-    blocking(move || Ok(move_many_to_trash(&roots, &req.ids))).await.map(ok).map_err(|e: FileError| e.to_api())
+    blocking(move || Ok(delete_many(&roots, &req.ids))).await.map(ok).map_err(|e: FileError| e.to_api())
 }
 
 pub async fn get_schedule(State(app): State<App>) -> Result<Response, ApiError> {
@@ -1448,29 +1444,31 @@ mod tests {
         assert_eq!(res["restored_files"], json!(3));
         assert!(res["recovery_backup_id"].is_string());
         assert_eq!(std::fs::read(r.saves.join("0/world/Level.sav")).unwrap(), b"level-data");
-        assert!(move_to_trash(&r, &id).is_ok());
+        assert!(delete_archive(&r, &id).is_ok());
         assert!(matches!(detail(&r, &id), Err(FileError::NotFound)));
         let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]
-    fn trashes_many_and_reports_failures() {
+    fn deletes_many_and_reports_failures() {
         let (base, r) = temp_roots("many");
         let mut ids: Vec<String> = (0..3)
             .map(|_| create(&r, "t", "", &["config".into()], "stopped").ok().unwrap()["id"].as_str().unwrap().to_string())
             .collect();
         let keep = ids.pop().unwrap();
         let missing = "0".repeat(32);
-        // 重複、存在しない id、パスを含む id が混ざっても、残りは移す
+        // 重複、存在しない id、パスを含む id が混ざっても、残りは消す
         let req = vec![ids[0].clone(), ids[0].clone(), missing.clone(), format!("../{keep}"), ids[1].clone()];
-        let res = move_many_to_trash(&r, &req);
-        assert_eq!(res["trashed"], json!(ids));
+        let res = delete_many(&r, &req);
+        assert_eq!(res["deleted"], json!(ids));
         let failed: Vec<&str> = res["failed"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
         assert_eq!(failed, vec![missing.as_str(), req[3].as_str()]);
         let list = summaries(&r).ok().unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0]["id"], json!(keep));
-        assert!(r.storage().ok().unwrap().join("trash").join(format!("{}.zip", ids[0])).is_file());
+        // どこにも写しを残さない
+        let left: Vec<_> = std::fs::read_dir(r.storage().ok().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, vec![std::ffi::OsString::from(format!("{keep}.zip"))]);
         let _ = std::fs::remove_dir_all(base);
     }
 
