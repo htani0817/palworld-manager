@@ -174,3 +174,52 @@ test('影響の大きいコマンドは確認を挟み、待機0秒を60秒に�
   assert.equal(context.confirmed, 'kick,ban,shutdown,stop');
   assert.equal(context.waits, '0,60,60,60,90');
 });
+
+const backupId = n => String(n).padStart(32, '0');
+function backupSetup() {
+  const env = setup();
+  env.context.ids = [1, 2, 3, 4].map(backupId);
+  env.run(`workspace.backups = ids.map(id => ({id, label: 'b', archive_bytes: 1, file_count: 1})); workspace.backupPick = new Set();`);
+  env.picked = () => env.run('JSON.stringify([...workspace.backupPick].map(Number).sort())');
+  return env;
+}
+
+test('一覧を作り直してもスクロール位置を保つ', () => {
+  const {run, nodes, context} = backupSetup();
+  run('renderBackups()');
+  nodes.get('backup-list').scrollTop = 700;
+  // ブラウザーと同じく、空にした時点で位置が 0 に戻る
+  context.clear = target => { target.children = []; target.scrollTop = 0; };
+  run('renderBackups()');
+  assert.equal(nodes.get('backup-list').scrollTop, 700);
+});
+
+test('複数選択は 1 件ずつの切り替えと Shift での範囲選択ができる', () => {
+  const {run, picked} = backupSetup();
+  run('pickBackup(ids[0], false)'); run('pickBackup(ids[2], true)');
+  assert.equal(picked(), '[1,2,3]');
+  run('pickBackup(ids[1], false)');
+  assert.equal(picked(), '[1,3]');
+  run('toggleAllBackups()'); assert.equal(picked(), '[1,2,3,4]');
+  run('toggleAllBackups()'); assert.equal(picked(), '[]');
+});
+
+test('まとめて削除で残った分だけ選択したままにする', async () => {
+  const {run, context, picked} = backupSetup();
+  let left = context.ids.map(id => ({id, label: 'b', archive_bytes: 1, file_count: 1})), sent;
+  context.openModal = (title, body, done) => { context.confirmed = done; };
+  context.api = async (method, route, body) => {
+    if (route === '/api/backups/delete') {
+      sent = body.ids; left = left.filter(item => item.id !== backupId(1));
+      return {trashed: [backupId(1)], failed: [{id: backupId(2), detail: 'x'}]};
+    }
+    if (route === '/api/backups') return {backups: left};
+    return {id: backupId(2), label: 'b', files: [], archive_bytes: 1};
+  };
+  run('workspace.backupId = ids[0]; pickBackup(ids[0], false); pickBackup(ids[1], false); confirmPickedBackups()');
+  assert.equal(sent, undefined); // 確認するまで送らない
+  await context.confirmed();
+  assert.equal(sent.length, 2);
+  assert.equal(picked(), '[2]');
+  assert.notEqual(run('workspace.backupId'), backupId(1));
+});

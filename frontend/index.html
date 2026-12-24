@@ -999,8 +999,8 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
-<link rel="stylesheet" href="/ui/workspace.css?v=1.0.2">
-<link rel="stylesheet" href="/ui/motion.css?v=1.0.2">
+<link rel="stylesheet" href="/ui/workspace.css?v=1.0.3">
+<link rel="stylesheet" href="/ui/motion.css?v=1.0.3">
 </head>
 <body>
 
@@ -1539,7 +1539,7 @@ label.check-label { display: flex; align-items: center; gap: 6px; font-size: 13p
       <div class="tab-panel" id="tab-backups">
         <div class="page-head"><h2>バックアップ</h2><div class="right"><button type="button" class="btn btn-ghost btn-sm" id="backup-refresh">更新</button><button type="button" class="btn btn-primary btn-sm" id="backup-new">＋ バックアップを作成</button></div></div>
         <div class="backup-job hidden" id="backup-job" role="status"></div>
-        <div class="backup-workspace"><div class="backup-list" id="backup-list"></div><div class="card backup-detail" id="backup-detail"><div class="empty-state"><span class="empty-symbol">▤</span><h3>大切なワールドを、いつでも戻せるように。</h3><p>バックアップを選ぶと、作成日時や含まれるファイルを確認できます。</p></div></div></div>
+        <div class="backup-workspace"><div class="backup-side"><div class="backup-tools"><button type="button" class="btn btn-ghost btn-sm" id="backup-pick-start" disabled>複数選択</button><div class="backup-pick hidden" id="backup-pick-bar"><span id="backup-pick-count" role="status">0 件を選択中</span><button type="button" class="btn btn-ghost btn-sm" id="backup-pick-cancel">やめる</button><button type="button" class="btn btn-ghost btn-sm" id="backup-pick-all">すべて選択</button><button type="button" class="btn btn-err btn-sm" id="backup-pick-delete" disabled>削除</button></div></div><div class="backup-list" id="backup-list"></div></div><div class="card backup-detail" id="backup-detail"><div class="empty-state"><span class="empty-symbol">▤</span><h3>大切なワールドを、いつでも戻せるように。</h3><p>バックアップを選ぶと、作成日時や含まれるファイルを確認できます。</p></div></div></div>
         <details class="card backup-schedule" open><summary>定期バックアップ</summary><p class="note">指定したタイムゾーンで実行します。ほかのメンテナンスと重なる場合はスキップします。</p><form id="backup-schedule-form"><label class="check-label"><input type="checkbox" id="backup-schedule-enabled">定期バックアップを有効にする</label><div class="schedule-fields"><label>実行タイミング<select class="input" id="backup-frequency"><option value="0 3 * * *">毎日 03:00</option><option value="0 */6 * * *">6時間ごと</option><option value="0 * * * *">毎時 00分</option><option value="custom">cron式を指定</option></select></label><label>cron式<input class="input" id="backup-cron" value="0 3 * * *" required maxlength="80"></label><label>対象<select class="input" id="backup-schedule-scope"><option value="all">設定＋セーブデータ</option><option value="saves">セーブデータ</option><option value="config">設定ファイル</option></select></label><button type="submit" class="btn btn-ghost">予約を保存</button></div></form><p class="note" id="backup-next">予約を取得中…</p></details>
       </div>
       <!-- サーバー操作 -->
@@ -4249,7 +4249,7 @@ async function bootApp() {
 }
 document.addEventListener('DOMContentLoaded', bootApp);
 </script>
-<script src="/ui/workspace.js?v=1.0.2"></script>
-<script src="/ui/motion.js?v=1.0.2"></script>
+<script src="/ui/workspace.js?v=1.0.3"></script>
+<script src="/ui/motion.js?v=1.0.3"></script>
 </body>
 </html>

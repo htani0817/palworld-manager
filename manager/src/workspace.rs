@@ -594,6 +594,9 @@ fn detail(roots: &Roots, id: &str) -> FResult<Value> {
     Ok(data)
 }
 
+/// 一覧に出す件数の上限。まとめて削除できる件数もこれに合わせる。
+const LIST_LIMIT: usize = 500;
+
 fn summaries(roots: &Roots) -> FResult<Vec<Value>> {
     let dir = roots.storage()?;
     let mut zips: Vec<(SystemTime, String)> = Vec::new();
@@ -607,7 +610,7 @@ fn summaries(roots: &Roots) -> FResult<Vec<Value>> {
     }
     zips.sort_by(|a, b| b.0.cmp(&a.0));
     let mut out = Vec::new();
-    for (_, stem) in zips.into_iter().take(500) {
+    for (_, stem) in zips.into_iter().take(LIST_LIMIT) {
         match detail(roots, &stem) {
             Ok(mut d) => {
                 let count = d["files"].as_array().map(Vec::len).unwrap_or(0);
@@ -761,6 +764,19 @@ fn move_to_trash(roots: &Roots, id: &str) -> FResult<Value> {
     create_private_dir(&trash)?;
     std::fs::rename(&path, trash.join(format!("{id}.zip")))?;
     Ok(json!({ "result": "trashed", "id": id }))
+}
+
+/// まとめてごみ箱へ移す。1 件の失敗で止めず、移せた分と失敗した分を返す。
+fn move_many_to_trash(roots: &Roots, ids: &[String]) -> Value {
+    let mut seen = HashSet::new();
+    let (mut trashed, mut failed) = (Vec::new(), Vec::new());
+    for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
+        match move_to_trash(roots, id) {
+            Ok(_) => trashed.push(json!(id)),
+            Err(e) => failed.push(json!({ "id": id, "detail": e.message() })),
+        }
+    }
+    json!({ "trashed": trashed, "failed": failed })
 }
 
 // ---- 定期バックアップの設定 ----
@@ -1309,6 +1325,20 @@ pub async fn delete_backup(State(app): State<App>, UrlPath(id): UrlPath<String>)
     blocking(move || move_to_trash(&roots, &id)).await.map(ok).map_err(|e| e.to_api())
 }
 
+#[derive(Deserialize)]
+pub struct DeleteReq {
+    ids: Vec<String>,
+}
+
+pub async fn delete_backups(State(app): State<App>, JsonBody(req): JsonBody<DeleteReq>) -> Result<Response, ApiError> {
+    if req.ids.is_empty() || req.ids.len() > LIST_LIMIT {
+        return Err(unprocessable("削除するバックアップの指定が不正です"));
+    }
+    let _guard = app.ops.exclusive().await.map_err(ApiError::no_store)?;
+    let roots = roots_of(&app);
+    blocking(move || Ok(move_many_to_trash(&roots, &req.ids))).await.map(ok).map_err(|e: FileError| e.to_api())
+}
+
 pub async fn get_schedule(State(app): State<App>) -> Result<Response, ApiError> {
     let tz_name = app.config().timezone;
     let st_app = app.clone();
@@ -1420,6 +1450,27 @@ mod tests {
         assert_eq!(std::fs::read(r.saves.join("0/world/Level.sav")).unwrap(), b"level-data");
         assert!(move_to_trash(&r, &id).is_ok());
         assert!(matches!(detail(&r, &id), Err(FileError::NotFound)));
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn trashes_many_and_reports_failures() {
+        let (base, r) = temp_roots("many");
+        let mut ids: Vec<String> = (0..3)
+            .map(|_| create(&r, "t", "", &["config".into()], "stopped").ok().unwrap()["id"].as_str().unwrap().to_string())
+            .collect();
+        let keep = ids.pop().unwrap();
+        let missing = "0".repeat(32);
+        // 重複、存在しない id、パスを含む id が混ざっても、残りは移す
+        let req = vec![ids[0].clone(), ids[0].clone(), missing.clone(), format!("../{keep}"), ids[1].clone()];
+        let res = move_many_to_trash(&r, &req);
+        assert_eq!(res["trashed"], json!(ids));
+        let failed: Vec<&str> = res["failed"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
+        assert_eq!(failed, vec![missing.as_str(), req[3].as_str()]);
+        let list = summaries(&r).ok().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0]["id"], json!(keep));
+        assert!(r.storage().ok().unwrap().join("trash").join(format!("{}.zip", ids[0])).is_file());
         let _ = std::fs::remove_dir_all(base);
     }
 

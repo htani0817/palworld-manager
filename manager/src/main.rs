@@ -298,6 +298,7 @@ fn build_router(app: App, www: Option<PathBuf>) -> Router {
         .route("/api/files", get(workspace::list_files))
         .route("/api/files/content", get(workspace::file_content).put(workspace::write_file))
         .route("/api/backups", get(workspace::list_backups).post(workspace::create_backup))
+        .route("/api/backups/delete", post(workspace::delete_backups))
         .route("/api/backups/jobs/current", get(workspace::backup_job))
         .route("/api/backups/schedule", get(workspace::get_schedule).put(workspace::put_schedule))
         .route("/api/backups/{id}", get(workspace::get_backup).delete(workspace::delete_backup))
