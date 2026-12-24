@@ -211,7 +211,7 @@ test('まとめて削除で残った分だけ選択したままにする', async
   context.api = async (method, route, body) => {
     if (route === '/api/backups/delete') {
       sent = body.ids; left = left.filter(item => item.id !== backupId(1));
-      return {trashed: [backupId(1)], failed: [{id: backupId(2), detail: 'x'}]};
+      return {deleted: [backupId(1)], failed: [{id: backupId(2), detail: 'x'}]};
     }
     if (route === '/api/backups') return {backups: left};
     return {id: backupId(2), label: 'b', files: [], archive_bytes: 1};

@@ -71,7 +71,7 @@ FPS、フレーム時間、接続人数、CPU、メモリ、回線の受信・�
 
 ### バックアップ
 
-設定とセーブデータを選んで作る。cron 式で定期実行でき、停止中なら復元もできる。復元前の退避とチェックサムの確認つき。一覧の「複数選択」から、まとめて削除（バックアップ用ごみ箱へ移動）もできる。
+設定とセーブデータを選んで作る。cron 式で定期実行でき、停止中なら復元もできる。復元前の退避とチェックサムの確認つき。一覧の「複数選択」から、まとめて削除もできる。削除したバックアップはサーバーから完全に消え、元に戻せない。
 
 ![バックアップ。一覧、選んだバックアップの説明と含まれるファイル、定期バックアップの設定](docs/images/backups.png)
 
@@ -150,11 +150,11 @@ manager もゲームサーバーも、専用のユーザー `palworld` で動き
 [Releases](../../releases) から `palworld-manager-<版>-x86_64-linux.tar.gz` を取ってきて展開します。
 
 ```bash
-tar -xzf palworld-manager-v3.1.5-rhel9-x86_64-linux.tar.gz
+tar -xzf palworld-manager-v3.1.6-rhel9-x86_64-linux.tar.gz
 ```
 
 ```bash
-cd palworld-manager-v3.1.5-rhel9-x86_64-linux
+cd palworld-manager-v3.1.6-rhel9-x86_64-linux
 ```
 
 自分でビルドするときは、このリポジトリで `cd manager && cargo build --release` してから同じ手順を進めます。`install.sh` は `manager/target/` の下の実行ファイルも探します。
@@ -377,11 +377,11 @@ node --test frontend/tests/
 GitHub Actions（`.github/workflows/release.yml`）が、push と pull request のたびにテストを流し、musl の静的バイナリと画面、`deploy/` をまとめた `tar.gz` を作ります。`v` から始まるタグを push すると、GitHub Releases に載せます。
 
 ```bash
-git tag v3.1.5-rhel9
+git tag v3.1.6-rhel9
 ```
 
 ```bash
-git push origin v3.1.5-rhel9
+git push origin v3.1.6-rhel9
 ```
 
 ## License

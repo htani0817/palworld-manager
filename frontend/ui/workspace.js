@@ -324,17 +324,17 @@ function confirmPickedBackups() {
   if (!workspace.backupPick?.size || workspace.backupBusy) return;
   const ids = [...workspace.backupPick];
   const bytes = workspace.backups.reduce((sum, item) => sum + (workspace.backupPick.has(item.id) ? item.archive_bytes || 0 : 0), 0);
-  openModal('バックアップをまとめて削除', '選択した ' + ids.length + ' 件（合計 ' + formatBytes(bytes) + '）をバックアップ用ごみ箱に移動しますか？', () => deletePickedBackups(ids));
+  openModal('バックアップをまとめて削除', '選択した ' + ids.length + ' 件（合計 ' + formatBytes(bytes) + '）をサーバーから完全に削除しますか？元に戻せません。', () => deletePickedBackups(ids));
 }
 
 async function deletePickedBackups(ids) {
   try {
-    const {trashed, failed} = await api('POST', '/api/backups/delete', {ids});
-    if (trashed.includes(workspace.backupId)) workspace.backupId = null;
+    const {deleted, failed} = await api('POST', '/api/backups/delete', {ids});
+    if (deleted.includes(workspace.backupId)) workspace.backupId = null;
     if (failed.length) workspace.backupPick = new Set(failed.map(item => item.id)); // 残った分は選んだままにする
     else setBackupPicking(false);
     await loadBackups();
-    if (trashed.length) toast(trashed.length + ' 件をごみ箱へ移動しました', 'success');
+    if (deleted.length) toast(deleted.length + ' 件を削除しました', 'success');
     if (failed.length) toast(failed.length + ' 件は削除できませんでした: ' + failed[0].detail, 'error');
   } catch (error) { toast(error.message, 'error'); }
 }
@@ -361,8 +361,8 @@ async function showBackup(id) {
     if (request !== workspace.detailRequest) return;
     const detail = wsNode('backup-detail'); clear(detail);
     const restore = workspaceButton('↶ 復元', () => openModal('バックアップを復元', 'サーバー停止中のみ実行できます。含まれるファイルを上書きし、変更前のファイルを自動退避します。バックアップに含まれないファイルは残ります。「' + backup.label + '」を復元しますか？', () => submitBackupRestore(id)), 'btn btn-primary btn-sm');
-    const remove = workspaceButton('削除', () => openModal('バックアップを削除', '「' + backup.label + '」をバックアップ用ごみ箱に移動しますか？', async () => {
-      try { await api('DELETE', '/api/backups/' + encodeURIComponent(id)); workspace.backupId = null; await loadBackups(); toast('ごみ箱へ移動しました', 'success'); }
+    const remove = workspaceButton('削除', () => openModal('バックアップを削除', '「' + backup.label + '」をサーバーから完全に削除しますか？元に戻せません。', async () => {
+      try { await api('DELETE', '/api/backups/' + encodeURIComponent(id)); workspace.backupId = null; await loadBackups(); toast('削除しました', 'success'); }
       catch (error) { toast(error.message, 'error'); }
     }), 'btn btn-err btn-sm');
     restore.disabled = remove.disabled = workspace.backupBusy;
