@@ -1,0 +1,20 @@
+# ワークフローで SHA に固定した Actions の更新を、月 1 回、1 つの PR にまとめて受け取る
+# main にはワークフローが無いので、長期ブランチを指定する
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ft/rhel9
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ft/ubuntu-server
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
